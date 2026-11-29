@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { approveChange, approveDelivery, approveFeatured, approveVehicle, declineApproval } from "@/app/ceo/actions";
+import { approveMoneyApproval } from "@/app/ceo/orders/actions";
 import { approveQuoteDiscount } from "@/app/ceo/quotes/actions";
 import { useToast } from "@/components/ui/Toast";
 import type { ApprovalType } from "@/lib/db/types";
@@ -22,8 +23,10 @@ export function ApprovalActions({ id, type, vehicleId }: { id: string; type: App
             ? await approveFeatured(id)
             : type === "delivery_entry"
               ? await approveDelivery(id)
-              : type === "quote_discount"
+                : type === "quote_discount"
                 ? await approveQuoteDiscount(id)
+                : type === "refund" || type === "write_off" || type === "status_override"
+                  ? await approveMoneyApproval(id)
                 : type === "vehicle_publication" && vehicleId
                   ? await approveVehicle(vehicleId)
                   : { error: "This request cannot be approved here." };

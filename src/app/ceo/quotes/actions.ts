@@ -218,8 +218,13 @@ export async function recordAcceptance(id: string, _prev: ActionState, form: For
   const supabase = await createClient();
   const { error } = await supabase.rpc("record_quote_acceptance", { p_id: id, p_method: method, p_accepted_on: on, p_note: text(form, "note") || null });
   if (error) return { error: error.message };
+  const { data: order } = await supabase.from("orders").select("id").eq("quote_id", id).maybeSingle();
   done(id);
-  return { ok: "Acceptance recorded. The invoice is marked to prepare." };
+  if (order) {
+    revalidatePath(routes.ceo.orders);
+    redirect(routes.ceo.order(order.id));
+  }
+  return { ok: "Acceptance recorded. Open Orders to prepare the invoice." };
 }
 
 export async function recordDeclined(id: string, _prev: ActionState, form: FormData): Promise<ActionState> {

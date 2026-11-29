@@ -13,7 +13,7 @@ import { formatMiles, formatMoney } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { titleStatusLabel, vehicleTitle } from "@/lib/inventory";
 import { mediaFileUrl } from "@/lib/media/files";
-import { loadPublicDestinations, loadVehiclePage } from "@/lib/public-catalog";
+import { loadPublicDestinationRates, loadPublicDestinations, loadVehiclePage } from "@/lib/public-catalog";
 import { loadPublishedPage } from "@/lib/public-content";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function VehiclePage({ params, searchParams }: Props) {
   const slug = (await params).slug;
   const openQuote = (await searchParams).quote === "1";
-  const [page, contact, destinations] = await Promise.all([loadVehiclePage(slug), loadPublishedPage("contact"), loadPublicDestinations()]);
+  const [page, contact, destinations, destinationRates] = await Promise.all([
+    loadVehiclePage(slug),
+    loadPublishedPage("contact"),
+    loadPublicDestinations(),
+    loadPublicDestinationRates(),
+  ]);
   if (!page) notFound();
   const { vehicle, photos, frames, videoUrl, documents, similar } = page;
   const title = vehicleTitle(vehicle);
@@ -182,6 +187,7 @@ export default async function VehiclePage({ params, searchParams }: Props) {
               price={price}
               canQuote={canQuote}
               destinations={destinations}
+              destinationRates={destinationRates}
               sourcePath={routes.vehicle(vehicle.slug)}
               openQuote={openQuote}
             />

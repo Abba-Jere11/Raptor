@@ -6,7 +6,7 @@ export const ADMIN_NAV: PortalNavItem[] = [
   { label: "Today", href: routes.admin.today },
   { label: "Vehicle records", href: routes.admin.vehicles },
   { label: "Photos & documents", href: routes.admin.media },
-  { label: "Shipments" },
+  { label: "Shipments", href: routes.admin.shipments },
   { label: "Destinations", href: routes.admin.destinations },
   { label: "Staff accounts", href: routes.admin.staff },
   { label: "Roles & permissions", href: `${routes.admin.staff}#permissions` },
@@ -27,11 +27,11 @@ export const CEO_NAV: PortalNavItem[] = [
   { label: "Quotes", href: routes.ceo.quotes },
   { label: "Customers" },
   { label: "Vehicle requests" },
-  { label: "Orders" },
-  { label: "Payments" },
+  { label: "Orders", href: routes.ceo.orders },
+  { label: "Payments", href: routes.ceo.payments },
   { label: "Finance" },
   { label: "Vehicles", href: routes.ceo.vehicles },
-  { label: "Shipments" },
+  { label: "Shipments", href: routes.ceo.shipments },
   { label: "Destinations & rates", href: routes.ceo.destinations },
   { label: "Fees & pricing" },
   { label: "Website content", href: routes.ceo.website },
@@ -42,7 +42,7 @@ export const CEO_NAV: PortalNavItem[] = [
 ];
 
 const CEO_ONLY = new Set(["Approvals", "Staff & roles", "Audit log", "Website content"]);
-const SALES_HIDDEN = CEO_ONLY;
+const SALES_HIDDEN = new Set([...CEO_ONLY, "Payments"]);
 const FINANCE_HIDDEN = new Set([...CEO_ONLY, "Enquiries", "Email templates"]);
 
 /** Sales and Finance can open the CEO portal; items outside their role stay disabled. */

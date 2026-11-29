@@ -16,6 +16,8 @@ export default async function CeoHomePage() {
     staff.role === "ceo"
       ? (await supabase.from("approval_requests").select("*", { count: "exact", head: true }).eq("status", "pending")).count
       : null;
+  const { data: shipmentRows } = await supabase.from("shipment_board").select("id, deadline_flag, stale, delayed");
+  const exceptions = (shipmentRows ?? []).filter((s) => s.deadline_flag === "missed" || s.deadline_flag === "soon" || s.stale || s.delayed).length;
 
   return (
     <CeoShell title="Home" active="Home" role={staff.role}>
@@ -37,6 +39,13 @@ export default async function CeoHomePage() {
           <p className="mt-2 text-sm text-slate">Every record{staff.role === "sales" ? ", without costs" : ", including costs"}.</p>
           <Link href={routes.ceo.vehicles} className="mt-3 inline-block text-sm font-semibold underline">
             Open vehicles
+          </Link>
+        </Card>
+        <Card className="p-5">
+          <p className="eyebrow">Shipment exceptions</p>
+          <p className="mt-2 font-display text-3xl font-semibold tabular">{exceptions}</p>
+          <Link href={routes.ceo.shipments} className="mt-3 inline-block text-sm font-semibold underline">
+            Open shipments
           </Link>
         </Card>
         {staff.role === "ceo" && (

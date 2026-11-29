@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { PillButton } from "@/components/ui/Button";
 import { Field, Select, TextInput } from "@/components/ui/Field";
 import { addDestination, updateDestination } from "@/lib/destination-actions";
@@ -45,10 +46,18 @@ export function AddDestinationForm({ canSetStatus }: { canSetStatus: boolean }) 
   );
 }
 
-export function DestinationRow({ destination, canSetStatus }: { destination: Destination; canSetStatus: boolean }) {
+export function DestinationRow({
+  destination,
+  canSetStatus,
+  ratesHref,
+}: {
+  destination: Destination;
+  canSetStatus: boolean;
+  ratesHref: string;
+}) {
   const [state, action, pending] = useActionState(updateDestination.bind(null, destination.id), {});
   return (
-    <form action={action} className="grid items-start gap-2 border-b border-platinum py-3 md:grid-cols-[1fr_1fr_1.4fr_190px_auto]">
+    <form action={action} className="grid items-start gap-2 border-b border-platinum py-3 md:grid-cols-[1fr_1fr_1.4fr_190px_auto_auto]">
       <TextInput name="country" aria-label="Country" defaultValue={destination.country} maxLength={80} required />
       <TextInput name="port" aria-label="Port" defaultValue={destination.port} maxLength={80} required />
       <TextInput name="notes" aria-label="Notes" defaultValue={destination.notes ?? ""} maxLength={500} />
@@ -60,7 +69,10 @@ export function DestinationRow({ destination, canSetStatus }: { destination: Des
       <PillButton type="submit" variant="outline" size="sm" arrow={false} disabled={pending} className="mt-1.5">
         Save
       </PillButton>
-      <div className="md:col-span-5">
+      <Link href={ratesHref} className="mt-3 text-sm font-semibold underline underline-offset-4">
+        Rates
+      </Link>
+      <div className="md:col-span-6">
         <Message state={state} />
       </div>
     </form>

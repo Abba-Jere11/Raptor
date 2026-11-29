@@ -12,6 +12,7 @@ import {
   savePage,
   savePlatform,
   saveSettings,
+  saveWireSettings,
   withdrawDelivery,
   withdrawFeatured,
   type ActionState,
@@ -52,6 +53,56 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
       <div className="md:col-span-2 flex items-center gap-3">
         <button disabled={pending} className="h-10 rounded-full bg-charcoal px-4 text-sm font-semibold text-white">
           Save settings
+        </button>
+        <Note state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function WireSettingsForm({ settings }: { settings: SiteSettings }) {
+  const [state, action, pending] = useActionState(saveWireSettings, {});
+  const deposit =
+    settings.default_deposit_cents === null || settings.default_deposit_cents === undefined
+      ? ""
+      : (settings.default_deposit_cents / 100).toFixed(2).replace(/\.00$/, "");
+  return (
+    <form action={action} className="grid gap-3 md:grid-cols-2">
+      <label className="text-sm font-semibold">
+        Bank name
+        <input name="bank_name" defaultValue={settings.bank_name ?? ""} className={control} />
+      </label>
+      <label className="text-sm font-semibold">
+        Account name
+        <input name="account_name" defaultValue={settings.account_name ?? ""} className={control} />
+      </label>
+      <label className="text-sm font-semibold">
+        Account number
+        <input name="account_number" defaultValue={settings.account_number ?? ""} className={control} autoComplete="off" />
+      </label>
+      <label className="text-sm font-semibold">
+        Routing
+        <input name="routing" defaultValue={settings.routing ?? ""} className={control} />
+      </label>
+      <label className="text-sm font-semibold">
+        SWIFT
+        <input name="swift" defaultValue={settings.swift ?? ""} className={control} />
+      </label>
+      <label className="text-sm font-semibold">
+        Default deposit (USD)
+        <input name="default_deposit" defaultValue={deposit} inputMode="decimal" className={control} placeholder="0 = pay in full" />
+      </label>
+      <label className="text-sm font-semibold md:col-span-2">
+        Bank address
+        <input name="bank_address" defaultValue={settings.bank_address ?? ""} className={control} />
+      </label>
+      <label className="text-sm font-semibold md:col-span-2">
+        Wire notes
+        <textarea name="wire_notes" defaultValue={settings.wire_notes ?? ""} rows={3} className={control} />
+      </label>
+      <div className="md:col-span-2 flex items-center gap-3">
+        <button disabled={pending} className="h-10 rounded-full bg-charcoal px-4 text-sm font-semibold text-white">
+          Save bank details
         </button>
         <Note state={state} />
       </div>

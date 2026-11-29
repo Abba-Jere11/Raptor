@@ -13,6 +13,23 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "CEO · Approvals" };
 
+function MoneyDetail({ payload }: { payload: Json }) {
+  const p = (payload ?? {}) as { order_id?: string; amount_cents?: number; step?: string; reason?: string };
+  const money = (cents?: number) => (typeof cents === "number" ? `${formatMoney({ cents, currency: "USD" })} USD` : null);
+  return (
+    <p className="mt-1 text-sm text-slate">
+      {money(p.amount_cents) ? `${money(p.amount_cents)}. ` : ""}
+      {p.step ? `${p.step.replaceAll("_", " ")}. ` : ""}
+      {p.reason ? `${p.reason} ` : ""}
+      {p.order_id && (
+        <Link href={routes.ceo.order(p.order_id)} className="font-semibold text-charcoal underline underline-offset-4">
+          Open the order
+        </Link>
+      )}
+    </p>
+  );
+}
+
 function DiscountDetail({ payload }: { payload: Json }) {
   const p = (payload ?? {}) as { quote_id?: string; discount_cents?: number; total_cents?: number };
   const money = (cents?: number) => (typeof cents === "number" ? `${formatMoney({ cents, currency: "USD" })} USD` : "Unknown");
@@ -35,7 +52,10 @@ export default async function ApprovalsPage() {
 
   return (
     <CeoShell title="Approvals" active="Approvals">
-      <p className="mb-4 text-sm text-slate">Vehicle publication, vehicle changes, featured vehicles, deliveries and quotation discounts.</p>
+      <p className="mb-4 text-sm text-slate">
+        Vehicle publication, vehicle changes, featured vehicles, deliveries, quotation discounts, refunds, write-offs and gated-step
+        overrides.
+      </p>
       <ul className="flex flex-col gap-3">
         {(rows ?? []).map((a) => (
           <li key={a.id}>
@@ -48,6 +68,8 @@ export default async function ApprovalsPage() {
                 <h2 className="mt-2 font-display text-base font-semibold">{a.summary}</h2>
                 {a.type === "quote_discount" ? (
                   <DiscountDetail payload={a.payload} />
+                ) : a.type === "refund" || a.type === "write_off" || a.type === "status_override" ? (
+                  <MoneyDetail payload={a.payload} />
                 ) : (
                   <p className="text-sm text-slate">{JSON.stringify(a.payload)}</p>
                 )}

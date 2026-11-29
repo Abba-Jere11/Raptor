@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
 import type { ContentStatus } from "@/lib/db/types";
+import { parseDollars } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 
@@ -45,6 +46,33 @@ export async function saveSettings(_prev: ActionState, form: FormData): Promise<
     })
     .eq("singleton", true);
   return message(error, "Settings saved.");
+}
+
+export async function saveWireSettings(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const { staff } = await requireStaff(["ceo"]);
+  const depositRaw = String(form.get("default_deposit") ?? "").trim();
+  let defaultDeposit: number | null = null;
+  if (depositRaw) {
+    const cents = parseDollars(depositRaw);
+    if (cents === null) return { error: "Enter the default deposit in dollars, or leave it blank." };
+    defaultDeposit = cents;
+  }
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("site_settings")
+    .update({
+      bank_name: blank(form.get("bank_name")),
+      account_name: blank(form.get("account_name")),
+      account_number: blank(form.get("account_number")),
+      routing: blank(form.get("routing")),
+      swift: blank(form.get("swift")),
+      bank_address: blank(form.get("bank_address")),
+      wire_notes: blank(form.get("wire_notes")),
+      default_deposit_cents: defaultDeposit,
+      updated_by: staff.id,
+    })
+    .eq("singleton", true);
+  return message(error, "Bank details saved. They never appear on the public site.");
 }
 
 export async function savePage(_prev: ActionState, form: FormData): Promise<ActionState> {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Card } from "@/components/ui/Card";
 import { CeoShell } from "@/components/portal/CeoShell";
-import { FaqForm, GuideForm, PageForm, PlatformForm, ProposalList, SettingsForm } from "@/components/website/ContentForms";
+import { FaqForm, GuideForm, PageForm, PlatformForm, ProposalList, SettingsForm, WireSettingsForm } from "@/components/website/ContentForms";
 import { requireStaff } from "@/lib/auth";
 import { vehicleTitle } from "@/lib/inventory";
 import { createClient } from "@/lib/supabase/server";
@@ -35,6 +35,14 @@ export default async function WebsiteContentPage() {
           <h2 className="font-display text-xl font-semibold">Public details</h2>
           <p className="mt-1 mb-4 text-sm text-charcoal">Leave a field blank and it stays off the public site. WhatsApp uses a full international number, starting with +.</p>
           <SettingsForm settings={settings.data} />
+        </Card>
+        <Card className="p-5">
+          <h2 className="font-display text-xl font-semibold">Bank details for invoices</h2>
+          <p className="mt-1 mb-4 text-sm text-charcoal">
+            These never appear on the public site. Fill them before any invoice is sent. Leave a field blank until the real
+            details are known — do not invent account numbers.
+          </p>
+          <WireSettingsForm settings={settings.data} />
         </Card>
         <Card className="p-5">
           <h2 className="font-display text-xl font-semibold">Pages</h2>

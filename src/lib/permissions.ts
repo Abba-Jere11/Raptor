@@ -42,6 +42,9 @@ export const STATUS_LABEL: Record<string, string> = {
   featured_selection: "Featured vehicle",
   delivery_entry: "Delivery",
   quote_discount: "Quotation discount",
+  refund: "Refund",
+  write_off: "Write-off",
+  status_override: "Status override",
   declined: "Declined",
   cancelled: "Cancelled",
 };

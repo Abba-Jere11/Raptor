@@ -109,6 +109,7 @@ export async function sendTemplateEmail(args: {
   attachments?: Attachment[];
   enquiryId?: string | null;
   quoteId?: string | null;
+  orderId?: string | null;
   sentBy?: string | null;
   testTemplate?: EmailTemplate;
 }): Promise<SendResult> {
@@ -128,6 +129,7 @@ export async function sendTemplateEmail(args: {
       is_test: Boolean(args.testTemplate),
       enquiry_id: args.enquiryId ?? null,
       quote_id: args.quoteId ?? null,
+      order_id: args.orderId ?? null,
       sent_by: args.sentBy ?? null,
     });
   };

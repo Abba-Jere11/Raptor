@@ -42,11 +42,12 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const canWork = staff.role === "ceo" || staff.role === "sales";
   const draft = quote.status === "draft" || quote.status === "previewed";
   const editable = canWork && draft;
-  const [{ data: problemRows }, { data: destinations }, { data: emails }, template] = await Promise.all([
+  const [{ data: problemRows }, { data: destinations }, { data: emails }, template, { data: order }] = await Promise.all([
     draft ? supabase.rpc("quote_problems", { p_id: id }) : Promise.resolve({ data: [] as { reason: string }[] }),
     supabase.from("destinations").select("*").order("country").order("port"),
     canWork ? supabase.from("notification_log").select("*").eq("quote_id", id).order("at", { ascending: false }) : Promise.resolve({ data: [] }),
     canWork ? currentTemplate("quotation_sent", "customer") : Promise.resolve(null),
+    supabase.from("orders").select("id, reference, status").eq("quote_id", id).maybeSingle(),
   ]);
   const issues = (problemRows ?? []).map((row) => row.reason);
   const previewed = quote.status === "previewed" && quote.previewed_revision === quote.revision;
@@ -240,11 +241,29 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                     </dd>
                   </div>
                 )}
-                {quote.invoice_status === "to_prepare" && (
+                {order && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate">Order</dt>
+                    <dd>
+                      <Link href={routes.ceo.order(order.id)} className="font-semibold underline underline-offset-4">
+                        {order.reference ?? "Open order"}
+                      </Link>
+                    </dd>
+                  </div>
+                )}
+                {quote.invoice_status === "to_prepare" && !order && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-slate">Invoice</dt>
                     <dd>
                       <Chip tone="warning">To prepare</Chip>
+                    </dd>
+                  </div>
+                )}
+                {quote.invoice_status === "issued" && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate">Invoice</dt>
+                    <dd>
+                      <Chip tone="success">Issued</Chip>
                     </dd>
                   </div>
                 )}

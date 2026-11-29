@@ -73,7 +73,7 @@ export const ACCEPTANCE_METHOD_LABEL: Record<AcceptanceMethod, string> = {
   in_person: "In person",
 };
 
-/** What the customer sees for a port before Milestone 7 adds dated estimates. */
+/** Headline when no dated Open rate is attached. Prefer destinationPanelState when rates are loaded. */
 export function destinationPublicState(status: DestinationStatus | null): string {
   if (status === "not_served") return "Not currently exported there";
   return "We will confirm";

@@ -22,6 +22,10 @@ export const routes = {
     staff: "/admin/staff",
     website: "/admin/website",
     destinations: "/admin/destinations",
+    destination: (id: string) => `/admin/destinations/${id}`,
+    shipments: "/admin/shipments",
+    shipmentNew: "/admin/shipments/new",
+    shipment: (id: string) => `/admin/shipments/${id}`,
   },
   ceo: {
     home: "/ceo",
@@ -36,8 +40,14 @@ export const routes = {
     quotes: "/ceo/quotes",
     quote: (id: string) => `/ceo/quotes/${id}`,
     destinations: "/ceo/destinations",
+    destination: (id: string) => `/ceo/destinations/${id}`,
+    shipments: "/ceo/shipments",
+    shipment: (id: string) => `/ceo/shipments/${id}`,
     templates: "/ceo/templates",
     template: (key: string) => `/ceo/templates/${key}`,
+    orders: "/ceo/orders",
+    order: (id: string) => `/ceo/orders/${id}`,
+    payments: "/ceo/payments",
   },
 } as const;
 

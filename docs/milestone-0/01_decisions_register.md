@@ -96,3 +96,4 @@ These are recorded so that nobody reopens them by accident. Changing any of them
 | 2 Nov 2026 | 8 | Page-15 lockups extracted into `public/brand/`; high-resolution file still needed | Developer |
 | 2 Nov 2026 | 15 | Four roles built; Sales/Finance only on CEO authorisation; numeric limits still open | Developer |
 | 10 Nov 2026 | 5, 13, 14, 15 | Milestone 6 shipped with quotation lines, draft email templates, nullable `quote_discount_limit_cents`, and Resend/Mailpit. Fee schedule, accountant invoice wording, customer wording and numeric limits remain Open / Deferred with the client | Developer |
+| 22 Nov 2026 | 1, 4 | Milestone 7 shipped with destination rates, forwarder records and the shipment board. Launch countries and forwarder names remain Open; lists start empty and staff add what Raptors actually uses | Developer |

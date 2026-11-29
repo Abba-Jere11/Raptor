@@ -6,11 +6,36 @@ export type AuthorisationStatus = "pending" | "consumed" | "revoked";
 export type VehicleStatus = "draft" | "submitted" | "approved" | "available" | "reserved" | "sold" | "withdrawn";
 export type TitleStatus = "clean" | "rebuilt" | "pending";
 export type CostKind = "purchase" | "platform_fees" | "transport" | "repair" | "other";
-export type ApprovalType = "vehicle_publication" | "vehicle_change" | "featured_selection" | "delivery_entry" | "quote_discount";
+export type ApprovalType =
+  | "vehicle_publication"
+  | "vehicle_change"
+  | "featured_selection"
+  | "delivery_entry"
+  | "quote_discount"
+  | "refund"
+  | "write_off"
+  | "status_override";
+export type OrderStatus =
+  | "awaiting_deposit"
+  | "deposit_received"
+  | "paid_in_full"
+  | "preparing_documents"
+  | "export_in_progress"
+  | "shipped"
+  | "arrived"
+  | "closed"
+  | "cancelled";
+export type InvoiceDocStatus = "draft" | "previewed" | "sent";
+export type PaymentKind = "deposit" | "part_payment" | "balance" | "refund" | "write_off";
+export type ReservationStatus = "active" | "released";
+export type OrderOverrideStep = "buy_vehicle" | "book_shipping" | "release_documents";
 export type EnquiryKind = "quote_request" | "enquiry" | "information";
 export type EnquiryStatus = "new" | "contacted" | "quoted" | "negotiating" | "won" | "lost" | "spam";
 export type ContactPreference = "email" | "whatsapp" | "phone";
 export type DestinationStatus = "open" | "confirm_each_time" | "not_served";
+export type ShipmentStage = "preparing_documents" | "at_port" | "loaded" | "at_sea" | "arrived" | "released";
+export type ShipmentDocumentKind = "booking" | "bill_of_lading" | "export_filing" | "other";
+export type DeadlineFlag = "none" | "ok" | "soon" | "missed";
 export type QuoteStatus = "draft" | "previewed" | "sent" | "accepted" | "declined" | "expired" | "superseded";
 export type QuoteLineKind =
   | "vehicle"
@@ -210,6 +235,14 @@ export type SiteSettings = {
   year_started: number | null;
   whatsapp_e164: string | null;
   quote_discount_limit_cents: number | null;
+  bank_name: string | null;
+  account_name: string | null;
+  account_number: string | null;
+  routing: string | null;
+  swift: string | null;
+  bank_address: string | null;
+  wire_notes: string | null;
+  default_deposit_cents: number | null;
   updated_at: string;
   updated_by: string | null;
 };
@@ -370,6 +403,11 @@ export type Destination = {
   port: string;
   status: DestinationStatus;
   notes: string | null;
+  methods: string | null;
+  transit_range: string | null;
+  documents_note: string | null;
+  rules_confirmed_on: string | null;
+  rules_confirmed_by: string | null;
   status_set_by: string | null;
   status_set_at: string | null;
   created_by: string | null;
@@ -378,6 +416,119 @@ export type Destination = {
 };
 
 export type PublicDestination = Pick<Destination, "id" | "country" | "port" | "status">;
+
+export type DestinationRate = {
+  id: string;
+  destination_id: string;
+  method: string;
+  low_cents: number;
+  high_cents: number;
+  currency: "USD";
+  transit_min_days: number | null;
+  transit_max_days: number | null;
+  valid_from: string;
+  valid_until: string | null;
+  notes: string | null;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PublicDestinationRate = {
+  id: string;
+  destination_id: string;
+  method: string;
+  low_cents: number;
+  high_cents: number;
+  currency: "USD";
+  transit_min_days: number | null;
+  transit_max_days: number | null;
+  valid_from: string;
+  valid_until: string | null;
+  confirmed_on: string | null;
+};
+
+export type Forwarder = {
+  id: string;
+  name: string;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Shipment = {
+  id: string;
+  reference: string;
+  vehicle_id: string;
+  destination_id: string | null;
+  forwarder_id: string | null;
+  stage: ShipmentStage;
+  method: string | null;
+  booking_reference: string | null;
+  bill_of_lading: string | null;
+  vessel_name: string | null;
+  container_number: string | null;
+  itn: string | null;
+  port_of_loading: string | null;
+  consignee_name: string | null;
+  arrival_range: string | null;
+  delayed: boolean;
+  delay_reason: string | null;
+  vessel_cutoff_at: string | null;
+  deadline_72h_at: string | null;
+  last_activity_at: string;
+  notes: string | null;
+  order_id: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ShipmentBoardRow = Shipment & {
+  deadline_flag: DeadlineFlag;
+  stale: boolean;
+  checklist_done: number;
+  checklist_total: number;
+};
+
+export type ShipmentChecklistItem = {
+  id: string;
+  shipment_id: string;
+  item_key: string;
+  label: string;
+  position: number;
+  done: boolean;
+  done_at: string | null;
+  done_by: string | null;
+};
+
+export type ShipmentUpdate = {
+  id: string;
+  shipment_id: string;
+  stage: ShipmentStage | null;
+  place: string | null;
+  occurred_at: string;
+  note: string;
+  delayed: boolean;
+  delay_reason: string | null;
+  new_arrival_range: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type ShipmentDocument = {
+  id: string;
+  shipment_id: string;
+  kind: ShipmentDocumentKind;
+  label: string;
+  storage_path: string;
+  mime_type: string;
+  byte_size: number | null;
+  uploaded_by: string | null;
+  created_at: string;
+};
 
 export type Customer = {
   id: string;
@@ -447,7 +598,7 @@ export type Quote = {
   acceptance_note: string | null;
   declined_at: string | null;
   declined_reason: string | null;
-  invoice_status: "to_prepare" | null;
+  invoice_status: "to_prepare" | "issued" | null;
   created_at: string;
   updated_at: string;
 };
@@ -505,7 +656,121 @@ export type NotificationLogEntry = {
   is_test: boolean;
   enquiry_id: string | null;
   quote_id: string | null;
+  order_id: string | null;
   sent_by: string | null;
+};
+
+export type Order = {
+  id: string;
+  reference: string | null;
+  quote_id: string;
+  customer_id: string;
+  vehicle_id: string;
+  destination_id: string | null;
+  status: OrderStatus;
+  total_cents: number;
+  deposit_cents: number;
+  paid_cents: number;
+  balance_cents: number;
+  payment_ref: string | null;
+  reservation_release_on: string | null;
+  cancelled_at: string | null;
+  cancelled_reason: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Invoice = {
+  id: string;
+  order_id: string;
+  supersedes_id: string | null;
+  number: string | null;
+  status: InvoiceDocStatus;
+  total_cents: number;
+  deposit_cents: number;
+  deposit_due: string | null;
+  payment_ref: string | null;
+  not_included: string;
+  customer_note: string | null;
+  shipping_method: "container" | "roro" | null;
+  notes: string | null;
+  revision: number;
+  previewed_revision: number | null;
+  pdf_path: string | null;
+  sent_at: string | null;
+  sent_by: string | null;
+  sent_to: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type InvoiceLine = {
+  id: string;
+  invoice_id: string;
+  kind: QuoteLineKind;
+  label: string;
+  amount_cents: number;
+  currency: "USD";
+  position: number;
+};
+
+export type InvoiceLocalCharge = {
+  id: string;
+  invoice_id: string;
+  label: string;
+  estimate_cents: number | null;
+  currency: "USD";
+  note: string | null;
+  position: number;
+};
+
+export type Payment = {
+  id: string;
+  order_id: string;
+  invoice_id: string;
+  kind: PaymentKind;
+  amount_cents: number;
+  received_on: string;
+  bank_reference: string;
+  funds_cleared_in_bank: boolean;
+  recorded_by: string;
+  recorded_at: string;
+  corrects_id: string | null;
+  created_at: string;
+};
+
+export type Receipt = {
+  id: string;
+  number: string | null;
+  payment_id: string;
+  order_id: string;
+  amount_cents: number;
+  paid_to_date_cents: number;
+  balance_cents: number;
+  paid_in_full: boolean;
+  pdf_path: string | null;
+  issued_at: string;
+  issued_to: string | null;
+};
+
+export type Reservation = {
+  id: string;
+  vehicle_id: string;
+  order_id: string;
+  status: ReservationStatus;
+  created_at: string;
+  released_at: string | null;
+  released_reason: string | null;
+  released_by: string | null;
+};
+
+export type OrderOverride = {
+  id: string;
+  order_id: string;
+  step: OrderOverrideStep;
+  reason: string;
+  recorded_by: string;
+  recorded_at: string;
 };
 
 export type AuditEntry = {
@@ -559,7 +824,27 @@ export type Database = {
       public_deliveries: Table<PublicDelivery, never, never>;
       public_sold_strip: Table<PublicSoldStrip, never, never>;
       public_destinations: Table<PublicDestination, never, never>;
+      public_destination_rates: Table<PublicDestinationRate, never, never>;
       destinations: Table<Destination, Partial<Destination> & Pick<Destination, "country" | "port">, Partial<Destination>>;
+      destination_rates: Table<
+        DestinationRate,
+        Partial<DestinationRate> & Pick<DestinationRate, "destination_id" | "method" | "low_cents" | "high_cents" | "valid_from">,
+        Partial<DestinationRate>
+      >;
+      forwarders: Table<Forwarder, Partial<Forwarder> & Pick<Forwarder, "name">, Partial<Forwarder>>;
+      shipments: Table<Shipment, Partial<Shipment> & Pick<Shipment, "vehicle_id">, Partial<Shipment>>;
+      shipment_board: Table<ShipmentBoardRow, never, never>;
+      shipment_checklist_items: Table<ShipmentChecklistItem, never, Partial<Pick<ShipmentChecklistItem, "done">>>;
+      shipment_updates: Table<
+        ShipmentUpdate,
+        Partial<ShipmentUpdate> & Pick<ShipmentUpdate, "shipment_id" | "note">,
+        never
+      >;
+      shipment_documents: Table<
+        ShipmentDocument,
+        Partial<ShipmentDocument> & Pick<ShipmentDocument, "shipment_id" | "label" | "storage_path" | "mime_type">,
+        never
+      >;
       customers: Table<Customer, never, Partial<Customer>>;
       enquiries: Table<Enquiry, never, Partial<Enquiry>>;
       enquiry_events: Table<EnquiryEvent, Partial<EnquiryEvent> & Pick<EnquiryEvent, "enquiry_id" | "kind">, never>;
@@ -581,6 +866,14 @@ export type Database = {
           Pick<NotificationLogEntry, "template_key" | "audience" | "to_email" | "subject" | "status" | "provider">,
         never
       >;
+      orders: Table<Order, never, never>;
+      invoices: Table<Invoice, never, never>;
+      invoice_lines: Table<InvoiceLine, never, never>;
+      invoice_local_charges: Table<InvoiceLocalCharge, never, never>;
+      payments: Table<Payment, never, never>;
+      receipts: Table<Receipt, never, never>;
+      reservations: Table<Reservation, never, never>;
+      order_overrides: Table<OrderOverride, never, never>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -598,6 +891,7 @@ export type Database = {
       consume_authorisation: { Args: { p_authorisation_id: string; p_user_id: string; p_name: string }; Returns: StaffUser };
       log_event: { Args: { p_action: string; p_table: string; p_row: string; p_after?: Json }; Returns: undefined };
       next_stock_number: { Args: Record<string, never>; Returns: string };
+      next_shipment_reference: { Args: Record<string, never>; Returns: string };
       auth_role: { Args: Record<string, never>; Returns: StaffRole };
       is_aal2: { Args: Record<string, never>; Returns: boolean };
       begin_media_upload: {
@@ -648,6 +942,36 @@ export type Database = {
       quote_blocking_reasons: { Args: { p_id: string }; Returns: { reason: string }[] };
       quote_total_cents: { Args: { p_id: string }; Returns: number };
       quote_discount_cents: { Args: { p_id: string }; Returns: number };
+      save_invoice: {
+        Args: { p_id: string; p_deposit_cents: number; p_deposit_due: string | null; p_notes: string | null };
+        Returns: Invoice;
+      };
+      preview_invoice: { Args: { p_id: string }; Returns: Invoice };
+      send_invoice: { Args: { p_id: string }; Returns: Invoice };
+      attach_invoice_pdf: { Args: { p_id: string; p_path: string }; Returns: Invoice };
+      new_invoice_version: { Args: { p_id: string }; Returns: Invoice };
+      record_payment: {
+        Args: {
+          p_order_id: string;
+          p_amount_cents: number;
+          p_received_on: string;
+          p_kind: PaymentKind;
+          p_bank_reference: string;
+          p_funds_cleared_in_bank: boolean;
+        };
+        Returns: Receipt;
+      };
+      attach_receipt_pdf: { Args: { p_id: string; p_path: string }; Returns: Receipt };
+      record_order_override: { Args: { p_order_id: string; p_step: OrderOverrideStep; p_reason: string }; Returns: OrderOverride };
+      request_money_approval: {
+        Args: { p_type: ApprovalType; p_order_id: string; p_summary: string; p_payload: Json };
+        Returns: ApprovalRequest;
+      };
+      approve_money_approval: { Args: { p_id: string }; Returns: ApprovalRequest };
+      cancel_order: { Args: { p_id: string; p_reason: string }; Returns: Order };
+      set_order_status: { Args: { p_id: string; p_status: OrderStatus }; Returns: Order };
+      order_allows_step: { Args: { p_order_id: string; p_step: OrderOverrideStep }; Returns: boolean };
+      wire_settings_ready: { Args: Record<string, never>; Returns: boolean };
     };
     Enums: {
       staff_role: StaffRole;
@@ -668,12 +992,19 @@ export type Database = {
       enquiry_status: EnquiryStatus;
       contact_preference: ContactPreference;
       destination_status: DestinationStatus;
+      shipment_stage: ShipmentStage;
+      shipment_document_kind: ShipmentDocumentKind;
       quote_status: QuoteStatus;
       quote_line_kind: QuoteLineKind;
       acceptance_method: AcceptanceMethod;
       template_status: TemplateStatus;
       template_audience: TemplateAudience;
       notification_status: NotificationStatus;
+      order_status: OrderStatus;
+      invoice_doc_status: InvoiceDocStatus;
+      payment_kind: PaymentKind;
+      reservation_status: ReservationStatus;
+      order_override_step: OrderOverrideStep;
     };
     CompositeTypes: Record<string, never>;
   };

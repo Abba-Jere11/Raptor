@@ -3,10 +3,10 @@
 import { useActionState, useEffect, useState } from "react";
 import { PillButton } from "@/components/ui/Button";
 import { Field, Select, TextArea, TextInput } from "@/components/ui/Field";
-import type { EnquiryKind, PublicDestination } from "@/lib/db/types";
+import type { EnquiryKind, PublicDestination, PublicDestinationRate } from "@/lib/db/types";
+import { destinationPanelHeadline, destinationPanelState } from "@/lib/destinations";
 import { submitEnquiry, type EnquiryState } from "@/lib/enquiry-actions";
 import { HONEYPOT_FIELD, STARTED_FIELD } from "@/lib/enquiries";
-import { destinationPublicState } from "@/lib/quotes";
 
 const COPY: Record<EnquiryKind, { submit: string; done: string; detail: string }> = {
   quote_request: {
@@ -30,12 +30,14 @@ export function EnquiryForm({
   kind,
   vehicleId,
   destinations = [],
+  destinationRates = [],
   sourcePath,
   initialDestination,
 }: {
   kind: EnquiryKind;
   vehicleId?: string;
   destinations?: PublicDestination[];
+  destinationRates?: PublicDestinationRate[];
   sourcePath: string;
   initialDestination?: string;
 }) {
@@ -61,6 +63,10 @@ export function EnquiryForm({
 
   const chosen = destinations.find((d) => d.id === destination);
   const countries = [...new Set(destinations.map((d) => d.country))].sort();
+  const panel = destinationPanelState(
+    chosen?.status,
+    destinationRates.filter((r) => r.destination_id === destination),
+  );
 
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
@@ -130,7 +136,7 @@ export function EnquiryForm({
           </Field>
           {chosen && (
             <p className="text-sm text-slate" aria-live="polite">
-              Shipping to {chosen.port}: <span className="font-semibold text-charcoal">{destinationPublicState(chosen.status)}</span>
+              Shipping to {chosen.port}: <span className="font-semibold text-charcoal">{destinationPanelHeadline(panel)}</span>
               {chosen.status === "not_served" ? ". You can still ask, and we will tell you honestly what is possible." : "."}
             </p>
           )}

@@ -11,12 +11,16 @@ export const metadata: Metadata = { title: "Administrator · Today" };
 
 export default async function AdminTodayPage() {
   const supabase = await createClient();
-  const [{ count: drafts }, { count: submitted }, { count: approved }, { data: recent }] = await Promise.all([
+  const [{ count: drafts }, { count: submitted }, { count: approved }, { data: recent }, { data: shipmentRows }] = await Promise.all([
     supabase.from("vehicles").select("*", { count: "exact", head: true }).eq("status", "draft"),
     supabase.from("vehicles").select("*", { count: "exact", head: true }).eq("status", "submitted"),
     supabase.from("vehicles").select("*", { count: "exact", head: true }).eq("status", "approved"),
     supabase.from("vehicles").select("id,stock_number,year,make,model,status").order("updated_at", { ascending: false }).limit(8),
+    supabase.from("shipment_board").select("id, deadline_flag, stale"),
   ]);
+  const shipmentFlags = shipmentRows ?? [];
+  const missed = shipmentFlags.filter((s) => s.deadline_flag === "missed").length;
+  const stale = shipmentFlags.filter((s) => s.stale).length;
 
   return (
     <AdminShell title="Today" active="Today">
@@ -34,6 +38,17 @@ export default async function AdminTodayPage() {
           <p className="mt-2 font-display text-3xl font-semibold tabular">{approved ?? 0}</p>
         </Card>
       </div>
+      {(missed > 0 || stale > 0) && (
+        <Card className="mt-6 p-5">
+          <h2 className="font-display text-lg font-semibold">Shipment exceptions</h2>
+          <p className="mt-2 text-sm text-slate">
+            {missed} missed 72-hour deadline{missed === 1 ? "" : "s"} · {stale} with no update for 3 days.
+          </p>
+          <Link href={routes.admin.shipments} className="mt-3 inline-block text-sm font-semibold underline">
+            Open the board
+          </Link>
+        </Card>
+      )}
       <Card className="mt-6 p-5">
         <h2 className="font-display text-lg font-semibold">Recent vehicle records</h2>
         <ul className="mt-3 divide-y divide-platinum">

@@ -5,8 +5,9 @@ import { EnquiryForm } from "@/components/enquiry/EnquiryForm";
 import { PillButton } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { Select } from "@/components/ui/Field";
-import type { PublicDestination } from "@/lib/db/types";
-import { destinationPublicState } from "@/lib/quotes";
+import type { PublicDestination, PublicDestinationRate } from "@/lib/db/types";
+import { destinationPanelDetail, destinationPanelHeadline, destinationPanelState, rateTransitLabel } from "@/lib/destinations";
+import { formatMoney } from "@/lib/format";
 
 type Panel = "quote" | "information" | null;
 
@@ -16,6 +17,7 @@ export function VehicleActions({
   price,
   canQuote,
   destinations,
+  destinationRates = [],
   sourcePath,
   openQuote = false,
 }: {
@@ -24,6 +26,7 @@ export function VehicleActions({
   price: string;
   canQuote: boolean;
   destinations: PublicDestination[];
+  destinationRates?: PublicDestinationRate[];
   sourcePath: string;
   openQuote?: boolean;
 }) {
@@ -33,6 +36,8 @@ export function VehicleActions({
   const countries = [...new Set(destinations.map((d) => d.country))].sort();
   const ports = destinations.filter((d) => d.country === country);
   const chosen = destinations.find((d) => d.id === port);
+  const chosenRates = destinationRates.filter((r) => r.destination_id === port);
+  const shipping = destinationPanelState(chosen?.status, chosenRates);
 
   return (
     <>
@@ -66,13 +71,19 @@ export function VehicleActions({
           </div>
         ) : null}
         <p className="mt-3 font-semibold text-charcoal" aria-live="polite">
-          {chosen ? destinationPublicState(chosen.status) : "We will confirm"}
+          {chosen ? destinationPanelHeadline(shipping) : "We will confirm"}
         </p>
-        <p className="mt-1 text-sm text-slate">
-          {chosen?.status === "not_served"
-            ? "Raptors does not currently ship there. Ask us anyway and we will tell you honestly what is possible."
-            : "Shipping is confirmed with you, for your port, in the quotation. Final requirements are set by your country's customs authority."}
-        </p>
+        {shipping.kind === "estimate" && shipping.rates.length > 1 && (
+          <ul className="mt-2 space-y-1 text-sm text-slate">
+            {shipping.rates.map((r) => (
+              <li key={r.id}>
+                {r.method}: {formatMoney({ cents: r.low_cents, currency: "USD" })} – {formatMoney({ cents: r.high_cents, currency: "USD" })}
+                {rateTransitLabel(r) ? ` · ${rateTransitLabel(r)}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-1 text-sm text-slate">{chosen ? destinationPanelDetail(shipping) : "Choose a country and port. If there is no current rate, we confirm shipping with you in the quotation. We never calculate import duty."}</p>
       </div>
 
       <div className="mt-8 flex flex-col gap-3">
@@ -111,7 +122,14 @@ export function VehicleActions({
           {title}. We reply with a quotation for the vehicle and shipping to your port. Saving or sending this form never commits you to anything.
         </p>
         {panel === "quote" && (
-          <EnquiryForm kind="quote_request" vehicleId={vehicleId} destinations={destinations} sourcePath={sourcePath} initialDestination={port || undefined} />
+          <EnquiryForm
+            kind="quote_request"
+            vehicleId={vehicleId}
+            destinations={destinations}
+            destinationRates={destinationRates}
+            sourcePath={sourcePath}
+            initialDestination={port || undefined}
+          />
         )}
       </Drawer>
       <Drawer open={panel === "information"} onClose={() => setPanel(null)} title="Send me the details">

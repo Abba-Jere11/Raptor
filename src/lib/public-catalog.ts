@@ -1,4 +1,4 @@
-import type { PublicDestination, PublicMedia, PublicVehicle } from "@/lib/db/types";
+import type { PublicDestination, PublicDestinationRate, PublicMedia, PublicVehicle } from "@/lib/db/types";
 import { dollarsToCents, searchTerms, type InventoryFilters } from "@/lib/inventory";
 import { createClient } from "@/lib/supabase/server";
 
@@ -131,6 +131,13 @@ export type VehiclePage = {
 export async function loadPublicDestinations(): Promise<PublicDestination[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("public_destinations").select("*").order("country").order("port");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function loadPublicDestinationRates(): Promise<PublicDestinationRate[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("public_destination_rates").select("*");
   if (error) throw new Error(error.message);
   return data ?? [];
 }

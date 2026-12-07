@@ -21,6 +21,12 @@ export default async function AboutPage() {
       <JsonLd data={{ "@context": "https://schema.org", "@type": "AboutPage", name: page.seo_title?.trim() || page.title, url: `${env.siteUrl}${routes.about}` }} />
       <h1 className="text-4xl font-semibold">{page.title}</h1>
       <p className="mt-6 whitespace-pre-wrap leading-7 text-charcoal">{page.body}</p>
+      <p className="mt-8 text-sm text-slate">
+        Vehicle data by{" "}
+        <a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer" className="underline">
+          VehiclesDB
+        </a>
+      </p>
     </article>
   );
 }

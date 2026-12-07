@@ -34,7 +34,6 @@ describe("public inventory records", () => {
 
   it("filters return the published row and hide a draft, a title file and a Mux id", async () => {
     const admin = await signInAal2(TEST.admin.email, TEST.admin.password, TEST.admin.totp);
-    const ceo = await signInAal2(TEST.ceo.email, TEST.ceo.password, TEST.ceo.totp);
     const make = `Public${Date.now()}`;
     const created = await admin
       .from("vehicles")
@@ -55,6 +54,7 @@ describe("public inventory records", () => {
         location: "Miami, FL",
         export_ready: true,
         notes: "staff only note",
+        status: "available",
       })
       .select("id, slug, stock_number")
       .single();
@@ -64,13 +64,9 @@ describe("public inventory records", () => {
 
     const draft = await admin
       .from("vehicles")
-      .insert({ vin: uniqueVin(), year: 2017, make, model: "Draft", price_cents: 100 })
+      .insert({ vin: uniqueVin(), year: 2017, make, model: "Draft", price_cents: 100, status: "draft" })
       .select("id")
       .single();
-
-    await admin.from("vehicles").update({ status: "submitted" }).eq("id", id);
-    expect((await ceo.rpc("approve_vehicle", { p_id: id })).error).toBeNull();
-    expect((await admin.from("vehicles").update({ status: "available" }).eq("id", id)).error).toBeNull();
 
     const photo = await admin
       .from("vehicle_media")

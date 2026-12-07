@@ -33,6 +33,16 @@ export function Drawer({
     <dialog
       ref={ref}
       onClose={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+        }
+      }}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-label={title}
       className={cn(

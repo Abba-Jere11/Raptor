@@ -75,7 +75,7 @@ export default async function VehiclePage({ params }: Props) {
         {sold && (
           <p className="mt-6 rounded-panel bg-platinum p-4 text-sm">
             This vehicle has been sold. It stays here so shared links still work.{" "}
-            <Link href={routes.site.request} className="font-semibold underline">
+            <Link href="/#enquiry" className="font-semibold underline">
               Ask us to find one like it
             </Link>
             .

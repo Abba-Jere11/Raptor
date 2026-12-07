@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-/** Keyboard pass on the key flows: menu, filters, request steps, payment form. */
+/** Keyboard pass on the key flows: menu, filters, and payment form. */
 
 async function tabTo(page: Page, matcher: () => Promise<boolean>, max = 60) {
   for (let i = 0; i < max; i++) {
@@ -51,32 +51,29 @@ test("inventory filter pill opens with Enter and closes with Escape", async ({ p
   await expect(first).toBeFocused();
 });
 
-test("request steps can be completed with the keyboard", async ({ page }) => {
-  await page.goto("/prototype/site/request-a-vehicle");
-  const firstMake = page.locator('input[name="make"]').first();
-  await tabTo(page, async () => firstMake.evaluate((el) => el === document.activeElement));
-  await expectFocusRing(page);
-  await page.keyboard.press("Space");
-  await expect(firstMake).toBeChecked();
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("Step 2 of 4")).toBeVisible();
-  await page.getByLabel("Model").focus();
-  await page.keyboard.type("Ghost");
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("Step 3 of 4")).toBeVisible();
-  await page.getByLabel("Destination country").focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("Step 3 of 4")).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).focus();
-  await expectFocusRing(page);
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("Step 4 of 4")).toBeVisible();
-  await page.getByLabel("Full name").focus();
-  await page.keyboard.type("Test Buyer");
-  await page.keyboard.press("Tab");
-  await page.keyboard.type("buyer@example.com");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/prototype\/site\/request\/RQ-V-0112/);
+test("the prototype vehicle request is unavailable and directs visitors to the homepage enquiry", async ({ page }) => {
+  const response = await page.goto("/prototype/site/request-a-vehicle");
+  expect(response?.status()).toBe(404);
+
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/prototype/site");
+    await expect(page.locator('a[href="/prototype/site/request-a-vehicle"]')).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Request a vehicle" }).first()).toHaveAttribute("href", "/#enquiry");
+  }
+
+  for (const path of [
+    "/prototype",
+    "/prototype/site/inventory?q=lamborghini",
+    "/prototype/site/inventory/2012-ferrari-458-spider-ra-0387",
+    "/prototype/site/guides/import-a-vehicle-to-ghana",
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('a[href="/prototype/site/request-a-vehicle"]')).toHaveCount(0);
+  }
+
+  await page.goto("/#enquiry");
+  await expect(page.locator("#enquiry")).toBeVisible();
 });
 
 test("payment cannot be recorded until the bank confirmation is ticked", async ({ page }) => {

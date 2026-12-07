@@ -15,10 +15,7 @@ export function SavedList({ filters }: { filters: InventoryFilters }) {
 
   useEffect(() => {
     let cancelled = false;
-    if (ids.length === 0) {
-      setRows([]);
-      return;
-    }
+    if (ids.length === 0) return;
     loadSavedVehicles(ids, filters).then((next) => {
       if (!cancelled) setRows(next);
     });
@@ -27,11 +24,11 @@ export function SavedList({ filters }: { filters: InventoryFilters }) {
     };
   }, [key, ids, filters]);
 
-  if (rows === null) {
+  if (rows === null && ids.length > 0) {
     return (
       <div role="status">
         <p className="sr-only">Loading saved vehicles.</p>
-        <div className="mt-6 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((item) => (
             <VehicleCardSkeleton key={item} />
           ))}
@@ -40,7 +37,7 @@ export function SavedList({ filters }: { filters: InventoryFilters }) {
     );
   }
   const filtered = hasInventoryFilters({ ...filters, saved: false });
-  if (ids.length === 0 || rows.length === 0) {
+  if (ids.length === 0 || !rows || rows.length === 0) {
     return (
       <div className="flex flex-col items-center rounded-card bg-platinum px-6 py-20 text-center md:py-28">
         <h2 className="display-md">
@@ -59,10 +56,10 @@ export function SavedList({ filters }: { filters: InventoryFilters }) {
         <span className="tabular">{rows.length}</span> saved on this device
         {filtered ? " that match these filters" : ""}
       </p>
-      <ul className="mt-6 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      <ul data-inventory-grid className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {rows.map((vehicle) => (
           <li key={vehicle.id}>
-            <VehicleCard vehicle={vehicle} />
+            <VehicleCard vehicle={vehicle} inventory />
           </li>
         ))}
       </ul>

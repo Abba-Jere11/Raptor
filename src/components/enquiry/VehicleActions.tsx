@@ -1,141 +1,111 @@
 "use client";
 
-import { useState } from "react";
+import { FavouriteButton } from "@/components/inventory/FavouriteButton";
+import { useVehicleDetailsState } from "@/components/inventory/VehicleDetailsState";
+import { VehiclePhoto } from "@/components/inventory/VehiclePhoto";
 import { EnquiryForm } from "@/components/enquiry/EnquiryForm";
 import { PillButton } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
-import { Select } from "@/components/ui/Field";
-import type { PublicDestination, PublicDestinationRate } from "@/lib/db/types";
-import { destinationPanelDetail, destinationPanelHeadline, destinationPanelState, rateTransitLabel } from "@/lib/destinations";
-import { formatMoney } from "@/lib/format";
-
-type Panel = "quote" | "information" | null;
+import { WhatsAppIcon } from "@/components/ui/icons";
+import type { FormReferenceValue, PublicDestination, PublicDestinationRate } from "@/lib/db/types";
 
 export function VehicleActions({
   vehicleId,
   title,
   price,
   canQuote,
+  imageId,
+  whatsappUrl,
   destinations,
   destinationRates = [],
+  references,
   sourcePath,
-  openQuote = false,
 }: {
   vehicleId: string;
   title: string;
   price: string;
   canQuote: boolean;
+  imageId: string | null;
+  whatsappUrl: string | null;
   destinations: PublicDestination[];
   destinationRates?: PublicDestinationRate[];
+  references: FormReferenceValue[];
   sourcePath: string;
-  openQuote?: boolean;
 }) {
-  const [panel, setPanel] = useState<Panel>(openQuote && canQuote ? "quote" : null);
-  const [country, setCountry] = useState("");
-  const [port, setPort] = useState("");
-  const countries = [...new Set(destinations.map((d) => d.country))].sort();
-  const ports = destinations.filter((d) => d.country === country);
-  const chosen = destinations.find((d) => d.id === port);
-  const chosenRates = destinationRates.filter((r) => r.destination_id === port);
-  const shipping = destinationPanelState(chosen?.status, chosenRates);
+  const { destinationId, quoteOpen, setQuoteOpen, detailsOpen, setDetailsOpen } = useVehicleDetailsState();
 
   return (
     <>
-      <div className="mt-6 border-t border-platinum pt-6">
-        <p className="eyebrow">Where will you ship it?</p>
-        {destinations.length > 0 ? (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Select
-              aria-label="Country"
-              value={country}
-              onChange={(e) => {
-                setCountry(e.target.value);
-                setPort("");
-              }}
-            >
-              <option value="">Country</option>
-              {countries.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
-            <Select aria-label="Port" value={port} onChange={(e) => setPort(e.target.value)} disabled={!country}>
-              <option value="">Port</option>
-              {ports.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.port}
-                </option>
-              ))}
-            </Select>
-          </div>
-        ) : null}
-        <p className="mt-3 font-semibold text-charcoal" aria-live="polite">
-          {chosen ? destinationPanelHeadline(shipping) : "We will confirm"}
-        </p>
-        {shipping.kind === "estimate" && shipping.rates.length > 1 && (
-          <ul className="mt-2 space-y-1 text-sm text-slate">
-            {shipping.rates.map((r) => (
-              <li key={r.id}>
-                {r.method}: {formatMoney({ cents: r.low_cents, currency: "USD" })} – {formatMoney({ cents: r.high_cents, currency: "USD" })}
-                {rateTransitLabel(r) ? ` · ${rateTransitLabel(r)}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-1 text-sm text-slate">{chosen ? destinationPanelDetail(shipping) : "Choose a country and port. If there is no current rate, we confirm shipping with you in the quotation. We never calculate import duty."}</p>
-      </div>
-
-      <div className="mt-8 flex flex-col gap-3">
+      <div className="mt-5 flex flex-col gap-2">
         {canQuote ? (
-          <PillButton variant="primary" size="lg" className="w-full justify-between" onClick={() => setPanel("quote")}>
-            Get a quote
+          <PillButton variant="primary" size="md" arrow={false} className="w-full justify-center" onClick={() => setQuoteOpen(true)}>
+            Get a Quote
           </PillButton>
         ) : null}
-        <button
-          type="button"
-          onClick={() => setPanel("information")}
-          className="self-start font-display text-sm font-semibold text-charcoal underline underline-offset-4 hover:text-crimson"
-        >
-          Not ready? Send me the details
-        </button>
+        <PillButton variant="outline" size="sm" arrow={false} className="w-full justify-center" onClick={() => setDetailsOpen(true)}>
+          Send Me the Details
+        </PillButton>
       </div>
 
-      {canQuote && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-platinum bg-white lg:hidden">
-          <div className="shell flex items-center justify-between gap-4 py-3">
-            <div className="min-w-0">
-              <p className="truncate text-xs text-slate">{title}</p>
-              <p className="font-display text-lg font-semibold tabular">
-                {price} <span className="text-xs font-medium text-slate">USD</span>
-              </p>
-            </div>
-            <PillButton variant="primary" onClick={() => setPanel("quote")}>
-              Get a quote
-            </PillButton>
-          </div>
-        </div>
-      )}
+      <div className={whatsappUrl ? "mt-3 flex items-center justify-center divide-x divide-platinum border-t border-platinum pt-2" : "mt-2 flex justify-center"}>
+        <FavouriteButton id={vehicleId} title={title} className="h-8 w-8 shadow-none" />
+        {whatsappUrl && (
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-8 items-center gap-2 px-3 text-xs font-medium text-charcoal transition-colors hover:text-crimson"
+          >
+            <WhatsAppIcon className="h-4 w-4" />
+            Chat on WhatsApp
+          </a>
+        )}
+      </div>
 
-      <Drawer open={panel === "quote"} onClose={() => setPanel(null)} title="Get a quote">
-        <p className="mb-6 text-sm text-slate">
-          {title}. We reply with a quotation for the vehicle and shipping to your port. Saving or sending this form never commits you to anything.
+      <Drawer open={quoteOpen} onClose={() => setQuoteOpen(false)} title="Get a Quote">
+        <VehicleModalSummary imageId={imageId} title={title} price={price} />
+        <p className="mb-6 text-sm leading-6 text-slate">
+          Request a quotation for this vehicle and your destination. Nothing is committed by sending a request.
         </p>
-        {panel === "quote" && (
+        {quoteOpen && (
           <EnquiryForm
             kind="quote_request"
             vehicleId={vehicleId}
             destinations={destinations}
             destinationRates={destinationRates}
+            references={references}
             sourcePath={sourcePath}
-            initialDestination={port || undefined}
+            initialDestination={destinationId || undefined}
           />
         )}
       </Drawer>
-      <Drawer open={panel === "information"} onClose={() => setPanel(null)} title="Send me the details">
-        <p className="mb-6 text-sm text-slate">{title}. We email you the details. No pressure and no deadline.</p>
-        {panel === "information" && <EnquiryForm kind="information" vehicleId={vehicleId} sourcePath={sourcePath} />}
+      <Drawer open={detailsOpen} onClose={() => setDetailsOpen(false)} title="Send Me the Details">
+        <VehicleModalSummary imageId={imageId} title={title} price={price} />
+        <p className="mb-6 text-sm leading-6 text-slate">We will email the details for this vehicle. No pressure and no deadline.</p>
+        {detailsOpen && <EnquiryForm kind="information" vehicleId={vehicleId} sourcePath={sourcePath} />}
       </Drawer>
     </>
+  );
+}
+
+function VehicleModalSummary({ imageId, title, price }: { imageId: string | null; title: string; price: string }) {
+  return (
+    <div className="mb-6 flex items-center gap-4 border-b border-platinum pb-5">
+      {imageId && (
+        <VehiclePhoto
+          mediaId={imageId}
+          make=""
+          model=""
+          alt={`${title} vehicle photograph`}
+          sizes="112px"
+          className="aspect-[4/3] w-28 shrink-0 rounded-lg bg-platinum"
+          placeholderSize="sm"
+        />
+      )}
+      <div className="min-w-0">
+        <p className="font-serif text-lg font-semibold leading-tight text-charcoal">{title}</p>
+        <p className="mt-1 font-serif text-base font-semibold tabular text-charcoal">{price} <span className="font-sans text-xs font-medium text-slate">USD</span></p>
+      </div>
+    </div>
   );
 }

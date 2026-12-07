@@ -28,7 +28,7 @@ test("Administrator vehicle flow and CEO approval", async ({ page }) => {
   await page.getByLabel("Make").fill("Ferrari");
   await page.getByLabel("Model").fill("458 Spider");
   await page.getByLabel("Price (USD)").fill("180000");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  await page.getByRole("button", { name: "Create listing" }).click();
   const stock = await page.locator("h1, [class*='font-display']").filter({ hasText: /RA-\d+/ }).first().textContent();
   await expect(page.getByText(/RA-\d+/).first()).toBeVisible();
   const vehicleUrl = page.url();

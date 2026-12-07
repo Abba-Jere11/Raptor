@@ -3,8 +3,9 @@
 import { useActionState, useTransition } from "react";
 import { PillButton } from "@/components/ui/Button";
 import { Field, Select, TextInput } from "@/components/ui/Field";
+import { DestinationReferenceFields } from "@/components/portal/DestinationReferenceFields";
 import { addDestinationRate, deleteDestinationRate, updateDestination } from "@/lib/destination-actions";
-import type { Destination, DestinationRate } from "@/lib/db/types";
+import type { Destination, DestinationRate, FormReferenceValue } from "@/lib/db/types";
 import { SHIPPING_METHOD_OPTIONS } from "@/lib/destinations";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DESTINATION_STATUS_LABEL } from "@/lib/quotes";
@@ -19,13 +20,13 @@ function dollars(cents: number) {
   return (cents / 100).toFixed(2).replace(/\.00$/, "");
 }
 
-export function DestinationDetailsForm({ destination, canSetStatus }: { destination: Destination; canSetStatus: boolean }) {
+export function DestinationDetailsForm({ destination, canSetStatus, references }: { destination: Destination; canSetStatus: boolean; references: FormReferenceValue[] }) {
   const [state, action, pending] = useActionState(updateDestination.bind(null, destination.id), {});
   return (
     <form action={action} className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Country">{(id) => <TextInput id={id} name="country" defaultValue={destination.country} maxLength={80} required />}</Field>
-        <Field label="Port">{(id) => <TextInput id={id} name="port" defaultValue={destination.port} maxLength={80} required />}</Field>
+        <DestinationReferenceFields values={references} initialCountry={destination.country} initialPort={destination.port}
+          initialCountryManual={destination.country_manual} initialPortManual={destination.port_manual} />
       </div>
       {canSetStatus ? (
         <Field label="Status">

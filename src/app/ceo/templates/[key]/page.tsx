@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { CeoShell } from "@/components/portal/CeoShell";
 import { TemplateEditor } from "@/app/ceo/templates/[key]/TemplateEditor";
 import { requireStaff } from "@/lib/auth";
-import { MERGE_FIELDS } from "@/lib/email/render";
+import { loadVehicleEmailImages } from "@/lib/media/cover";
+import { MERGE_FIELDS, SAMPLE_VALUES, type MergeValues } from "@/lib/email/render";
 import { env } from "@/lib/env";
 import { formatDate } from "@/lib/format";
 import { routes } from "@/lib/routes";
@@ -26,6 +28,38 @@ export default async function TemplatePage({ params }: { params: Promise<{ key: 
   if (!latest) notFound();
   const approved = (versions ?? []).find((v) => v.status === "approved");
 
+  const requestHeaders = await headers();
+  const requestHost = (requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "").split(",")[0].trim();
+  const requestProtocol = requestHeaders.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const previewSiteUrl =
+    process.env.NODE_ENV !== "production" && /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(requestHost)
+      ? `${requestProtocol === "https" ? "https" : "http"}://${requestHost}`
+      : env.siteUrl;
+  const { data: samplePhoto } = await supabase
+    .from("public_vehicle_media")
+    .select("vehicle_id")
+    .eq("kind", "photo")
+    .order("is_cover", { ascending: false })
+    .order("sort_order", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  let previewValues: MergeValues = { ...SAMPLE_VALUES };
+  let previewVehicleGalleryImages: Awaited<ReturnType<typeof loadVehicleEmailImages>>["additional"] = [];
+  if (samplePhoto) {
+    const [{ data: sampleVehicle }, images] = await Promise.all([
+      supabase.from("public_vehicles").select("year, make, model, trim, stock_number").eq("id", samplePhoto.vehicle_id).maybeSingle(),
+      loadVehicleEmailImages(samplePhoto.vehicle_id, previewSiteUrl),
+    ]);
+    if (images.primary) {
+      previewValues = {
+        ...SAMPLE_VALUES,
+        vehicle_title: sampleVehicle ? [sampleVehicle.year, sampleVehicle.make, sampleVehicle.model, sampleVehicle.trim].filter(Boolean).join(" ") : SAMPLE_VALUES.vehicle_title,
+        vehicle_reference: sampleVehicle?.stock_number ?? "",
+        vehicle_image_url: images.primary.url,
+      };
+      previewVehicleGalleryImages = images.additional;
+    }
+  }
   return (
     <CeoShell
       title={latest.name}
@@ -45,7 +79,15 @@ export default async function TemplatePage({ params }: { params: Promise<{ key: 
         {!approved && latest.audience === "customer" && <span className="text-slate">Not approved yet. Customer emails of this kind are held.</span>}
         {staff.role !== "ceo" && <span className="text-slate">Only the CEO edits and approves wording.</span>}
       </p>
-      <TemplateEditor key={latest.id} template={latest} fields={MERGE_FIELDS[key] ?? []} siteUrl={env.siteUrl} canEdit={staff.role === "ceo"} />
+      <TemplateEditor
+        key={latest.id}
+        template={latest}
+        fields={MERGE_FIELDS[key] ?? []}
+        siteUrl={env.siteUrl}
+        canEdit={staff.role === "ceo"}
+        previewValues={previewValues}
+        previewVehicleGalleryImages={previewVehicleGalleryImages}
+      />
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
           <h2 className="font-display text-base font-semibold">Versions</h2>

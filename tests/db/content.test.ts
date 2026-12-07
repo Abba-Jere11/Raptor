@@ -10,14 +10,11 @@ async function publishVehicle(make: string, model: string) {
   const ceo = await signInAal2(TEST.ceo.email, TEST.ceo.password, TEST.ceo.totp);
   const created = await admin
     .from("vehicles")
-    .insert({ vin: uniqueVin(), year: 2016, make, model, price_cents: 3200000, mileage: 12000, location: "Dallas, TX" })
+    .insert({ vin: uniqueVin(), year: 2016, make, model, price_cents: 3200000, mileage: 12000, location: "Dallas, TX", status: "available" })
     .select("id, slug")
     .single();
   if (created.error || !created.data) throw new Error(created.error?.message ?? "vehicle was not created");
   const id = created.data.id;
-  expect((await admin.from("vehicles").update({ status: "submitted" }).eq("id", id)).error).toBeNull();
-  expect((await ceo.rpc("approve_vehicle", { p_id: id })).error).toBeNull();
-  expect((await admin.from("vehicles").update({ status: "available" }).eq("id", id)).error).toBeNull();
   return { admin, ceo, id, slug: created.data.slug };
 }
 

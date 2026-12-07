@@ -3,10 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
-import type { CostKind, TitleStatus, VehicleStatus } from "@/lib/db/types";
+import type { VehicleStatus } from "@/lib/db/types";
 import { routes } from "@/lib/routes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { validateVehicleReferences } from "@/lib/reference-data";
+import { loadActiveReferences } from "@/lib/reference-queries";
+import { parseVehicleCost, parseVehicleNumbers } from "@/lib/vehicle-input";
 
 export type ActionState = { error?: string; ok?: string };
 
@@ -29,85 +32,120 @@ function wording(form: FormData): { description: string | null; features: string
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((item, i) => item === b[i]);
 
-export async function createVehicle(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const { staff } = await requireStaff(["administrator"]);
-  const words = wording(form);
-  if (typeof words === "string") return { error: words };
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("vehicles")
-    .insert({
-      ...words,
-      created_by: staff.id,
-      vin: text(form, "vin").toUpperCase(),
-      year: Number(form.get("year")),
-      make: text(form, "make"),
-      model: text(form, "model"),
-      trim: text(form, "trim") || null,
-      body: text(form, "body") || null,
-      fuel: text(form, "fuel") || null,
-      transmission: text(form, "transmission") || null,
-      drivetrain: text(form, "drivetrain") || null,
-      engine: text(form, "engine") || null,
-      power: text(form, "power") || null,
-      exterior: text(form, "exterior") || null,
-      interior: text(form, "interior") || null,
-      mileage: Number(form.get("mileage") || 0),
-      title_status: text(form, "title_status") as TitleStatus,
-      location: text(form, "location") || null,
-      price_cents: Math.round(Number(form.get("price") || 0) * 100),
-      export_ready: form.get("export_ready") === "on",
-    })
-    .select("id")
-    .single();
-  if (error || !data) return { error: error?.message ?? "The vehicle could not be created." };
-  revalidatePath(routes.admin.vehicles);
-  redirect(routes.admin.vehicle(data.id));
-}
-
-export async function updateVehicle(id: string, currentStatus: VehicleStatus, _prev: ActionState, form: FormData): Promise<ActionState> {
-  await requireStaff(["administrator"]);
-  if (currentStatus === "submitted") {
-    return { error: "This vehicle is with the CEO. Withdraw the submission before editing." };
-  }
-  if (currentStatus === "withdrawn" || currentStatus === "sold") {
-    return { error: "This vehicle can no longer be edited." };
-  }
-  const words = wording(form);
-  if (typeof words === "string") return { error: words };
-  const supabase = await createClient();
-  const next = {
+function vehicleFields(form: FormData, words: { description: string | null; features: string[] }, numbers: Exclude<ReturnType<typeof parseVehicleNumbers>, { error: string }>) {
+  return {
     ...words,
-    vin: text(form, "vin").toUpperCase(),
-    year: Number(form.get("year")),
-    make: text(form, "make"),
-    model: text(form, "model"),
+    ...numbers,
+    make: String(form.get("make") ?? ""),
+    model: String(form.get("model") ?? ""),
+    make_manual: form.get("make_manual") === "1",
+    model_manual: form.get("model_manual") === "1",
+    make_reference_id: String(form.get("make_id") ?? "") || null,
+    model_reference_id: String(form.get("model_id") ?? "") || null,
     trim: text(form, "trim") || null,
-    body: text(form, "body") || null,
-    fuel: text(form, "fuel") || null,
-    transmission: text(form, "transmission") || null,
-    drivetrain: text(form, "drivetrain") || null,
+    body: String(form.get("body") ?? "") || null,
+    fuel: String(form.get("fuel") ?? "") || null,
+    transmission: String(form.get("transmission") ?? "") || null,
+    drivetrain: String(form.get("drivetrain") ?? "") || null,
     engine: text(form, "engine") || null,
     power: text(form, "power") || null,
     exterior: text(form, "exterior") || null,
     interior: text(form, "interior") || null,
-    mileage: Number(form.get("mileage") || 0),
-    title_status: text(form, "title_status") as TitleStatus,
     location: text(form, "location") || null,
-    price_cents: Math.round(Number(form.get("price") || 0) * 100),
     export_ready: form.get("export_ready") === "on",
   };
+}
 
-  if (currentStatus === "approved" || currentStatus === "available") {
-    const { data: current } = await supabase.from("vehicles").select("vin,year,make,model,price_cents,description,features").eq("id", id).single();
+function vehicleSelection(fields: ReturnType<typeof vehicleFields>) {
+  return {
+    makeManual: fields.make_manual, modelManual: fields.model_manual,
+    makeId: fields.make_reference_id, modelId: fields.model_reference_id,
+  };
+}
+
+function revalidateVehicle(id: string) {
+  revalidatePath(routes.admin.vehicles);
+  revalidatePath(routes.admin.vehicle(id));
+  revalidatePath(routes.admin.today);
+  revalidatePath(routes.ceo.vehicles);
+  revalidatePath(routes.ceo.vehicle(id));
+  revalidatePath(routes.ceo.approvals);
+  revalidatePath(routes.home);
+  revalidatePath(routes.inventory);
+}
+
+export async function createVehicle(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const { staff } = await requireStaff(["administrator", "ceo"]);
+  const words = wording(form);
+  if (typeof words === "string") return { error: words };
+  const numbers = parseVehicleNumbers(form);
+  if ("error" in numbers) return numbers;
+  const fields = vehicleFields(form, words, numbers);
+  const references = await loadActiveReferences(["make", "model", "body", "fuel", "transmission", "drivetrain"]);
+  const referenceError = validateVehicleReferences(references, fields, undefined, vehicleSelection(fields));
+  if (referenceError) return { error: referenceError };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("vehicles")
+    .insert({
+      ...fields,
+      created_by: staff.id,
+      status: "available",
+    })
+    .select("id")
+    .single();
+  if (error || !data) return { error: error?.message ?? "The vehicle could not be created." };
+  revalidateVehicle(data.id);
+  redirect(staff.role === "ceo" ? routes.ceo.vehicle(data.id) : routes.admin.vehicle(data.id));
+}
+
+export async function updateVehicle(id: string, currentStatus: VehicleStatus, _prev: ActionState, form: FormData): Promise<ActionState> {
+  const { staff } = await requireStaff(["administrator", "ceo"]);
+  if (currentStatus === "sold") {
+    return { error: "This vehicle is sold and cannot be edited." };
+  }
+  if (currentStatus === "submitted" && staff.role !== "ceo") {
+    return { error: "This vehicle is with the CEO. Withdraw the submission before editing." };
+  }
+  const words = wording(form);
+  if (typeof words === "string") return { error: words };
+  const numbers = parseVehicleNumbers(form);
+  if ("error" in numbers) return numbers;
+  const supabase = await createClient();
+  const next = vehicleFields(form, words, numbers);
+  const { data: current, error: currentError } = await supabase.from("vehicles")
+    .select("vin,year,make,model,make_manual,model_manual,make_reference_id,model_reference_id,price_cents,description,features,body,fuel,transmission,drivetrain")
+    .eq("id", id).single();
+  if (currentError || !current) return { error: currentError?.message ?? "The vehicle could not be loaded." };
+  const references = await loadActiveReferences(["make", "model", "body", "fuel", "transmission", "drivetrain"]);
+  const referenceError = validateVehicleReferences(references, next, current, vehicleSelection(next));
+  if (referenceError) return { error: referenceError };
+
+  // CEO can edit consequential fields directly. Administrator still proposes them on live listings.
+  if (staff.role === "ceo" || currentStatus === "draft" || currentStatus === "withdrawn") {
+    const { error } = await supabase.from("vehicles").update(next).eq("id", id);
+    if (error) return { error: error.message };
+    revalidateVehicle(id);
+    return { ok: "Saved." };
+  }
+
+  if (currentStatus === "approved" || currentStatus === "available" || currentStatus === "reserved") {
     if (current) {
-      const payload: Record<string, string | number | string[] | null> = {};
+      const payload: Record<string, string | number | boolean | string[] | null> = {};
       if (next.description !== current.description) payload.description = next.description;
       if (!sameList(next.features, current.features ?? [])) payload.features = next.features;
       if (next.vin !== current.vin) payload.vin = next.vin;
       if (next.year !== current.year) payload.year = next.year;
-      if (next.make !== current.make) payload.make = next.make;
-      if (next.model !== current.model) payload.model = next.model;
+      if (next.make !== current.make || next.model !== current.model ||
+          next.make_manual !== current.make_manual || next.model_manual !== current.model_manual ||
+          next.make_reference_id !== current.make_reference_id || next.model_reference_id !== current.model_reference_id) {
+        payload.make = next.make;
+        payload.model = next.model;
+        payload.make_manual = next.make_manual;
+        payload.model_manual = next.model_manual;
+        payload.make_reference_id = next.make_reference_id;
+        payload.model_reference_id = next.model_reference_id;
+      }
       if (next.price_cents !== current.price_cents) payload.price_cents = next.price_cents;
       if (Object.keys(payload).length) {
         const { error } = await supabase.rpc("propose_vehicle_change", {
@@ -137,40 +175,37 @@ export async function updateVehicle(id: string, currentStatus: VehicleStatus, _p
       })
       .eq("id", id);
     if (error) return { error: error.message };
-    revalidatePath(routes.admin.vehicle(id));
+    revalidateVehicle(id);
     return { ok: "Saved. Price, identity and wording changes, if any, went to the CEO as an approval." };
   }
 
   const { error } = await supabase.from("vehicles").update(next).eq("id", id);
   if (error) return { error: error.message };
-  revalidatePath(routes.admin.vehicle(id));
+  revalidateVehicle(id);
   return { ok: "Saved." };
 }
 
 export async function setVehicleStatus(id: string, status: VehicleStatus, reason?: string): Promise<ActionState> {
-  await requireStaff(["administrator"]);
+  await requireStaff(["administrator", "ceo"]);
   const supabase = await createClient();
-  const patch: { status: VehicleStatus; withdrawn_reason?: string } = { status };
+  const patch: { status: VehicleStatus; withdrawn_reason?: string | null } = { status };
   if (status === "withdrawn") patch.withdrawn_reason = reason ?? "";
+  if (status === "available") patch.withdrawn_reason = null;
   const { error } = await supabase.from("vehicles").update(patch).eq("id", id);
   if (error) return { error: error.message };
-  revalidatePath(routes.admin.vehicles);
-  revalidatePath(routes.admin.vehicle(id));
-  revalidatePath(routes.admin.today);
-  revalidatePath(routes.ceo.vehicles);
-  revalidatePath(routes.ceo.vehicle(id));
-  revalidatePath(routes.ceo.approvals);
-  if (status === "available" || status === "withdrawn") {
-    revalidatePath(routes.home);
-    revalidatePath(routes.inventory);
-  }
+  revalidateVehicle(id);
   if (status === "available") return { ok: "Listed on the website." };
+  if (status === "withdrawn") return { ok: "Unlisted. The record, photos and enquiries are kept." };
   if (status === "submitted") return { ok: "Sent to the CEO for approval." };
   return { ok: `Status is now ${status}.` };
 }
 
 export async function withdrawVehicle(id: string, _prev: ActionState, form: FormData): Promise<ActionState> {
   return setVehicleStatus(id, "withdrawn", String(form.get("reason") ?? ""));
+}
+
+export async function relistVehicle(id: string, _prev: ActionState, _form: FormData): Promise<ActionState> {
+  return setVehicleStatus(id, "available");
 }
 
 export async function submitVehicle(id: string, _prev: ActionState, _form: FormData): Promise<ActionState> {
@@ -187,11 +222,12 @@ export async function markAvailable(id: string, _prev: ActionState, _form: FormD
 
 export async function addCost(id: string, _prev: ActionState, form: FormData): Promise<ActionState> {
   const { staff } = await requireStaff(["administrator"]);
+  const cost = parseVehicleCost(form);
+  if ("error" in cost) return cost;
   const supabase = await createClient();
   const { error } = await supabase.from("vehicle_costs").insert({
     vehicle_id: id,
-    kind: text(form, "kind") as CostKind,
-    amount_cents: Math.round(Number(form.get("amount") || 0) * 100),
+    ...cost,
     note: text(form, "note") || null,
     recorded_by: staff.id,
   });
@@ -214,9 +250,9 @@ export async function createStaffFromAuthorisation(_prev: ActionState, form: For
   if (authzError || !authz) return { error: "That authorisation is not open." };
 
   const admin = createAdminClient();
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const invited = await admin.auth.admin.inviteUserByEmail(authz.email, {
-    redirectTo: `${origin}/auth/callback?next=${routes.reset}`,
+    redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(routes.reset)}`,
     data: { name, invited_by: staff.id },
   });
   if (invited.error || !invited.data.user) return { error: invited.error?.message ?? "The invite could not be sent." };

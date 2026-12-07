@@ -9,6 +9,7 @@ import { VehicleMediaPanel } from "@/components/media/VehicleMediaPanel";
 import { muxConfigured } from "@/lib/media/mux";
 import { STATUS_LABEL } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { loadActiveReferences } from "@/lib/reference-queries";
 
 export const metadata: Metadata = { title: "Administrator · Vehicle" };
 
@@ -17,6 +18,7 @@ export default async function AdminVehiclePage({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const { data: v } = await supabase.from("vehicles").select("*").eq("id", id).maybeSingle();
   if (!v) notFound();
+  const references = await loadActiveReferences(["make", "body", "fuel", "transmission", "drivetrain"]);
   const { data: media } = await supabase.from("vehicle_media").select("*").eq("vehicle_id", id).order("sort_order");
   const { data: history } = await supabase
     .from("audit_log")
@@ -35,8 +37,8 @@ export default async function AdminVehiclePage({ params }: { params: Promise<{ i
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card className="p-5 md:p-6">
           <h2 className="font-display text-lg font-semibold">Record</h2>
-          <p className="mb-4 text-sm text-slate">Draft → Submitted → Approved by CEO → Available. You maintain the status; you do not publish.</p>
-          <VehicleForm vehicle={v} />
+          <p className="mb-4 text-sm text-slate">New listings go live as Available. Unlist to hide from the public site without deleting the record.</p>
+          <VehicleForm vehicle={v} references={references} />
           <div className="mt-6">
             <StatusActions id={v.id} status={v.status} />
           </div>
@@ -65,7 +67,7 @@ export default async function AdminVehiclePage({ params }: { params: Promise<{ i
         vehicleId={v.id}
         media={media ?? []}
         muxReady={muxConfigured()}
-        locked={v.status === "submitted" || v.status === "withdrawn" || v.status === "sold"}
+        locked={v.status === "submitted" || v.status === "sold"}
       />
     </AdminShell>
   );

@@ -33,7 +33,7 @@ async function assertVehicleEditable(supabase: Awaited<ReturnType<typeof createC
   const { data } = await supabase.from("vehicles").select("status").eq("id", vehicleId).maybeSingle();
   if (!data) return "That vehicle could not be found.";
   if (data.status === "submitted") return "This vehicle is with the CEO. Withdraw the submission before changing media.";
-  if (data.status === "withdrawn" || data.status === "sold") return "This vehicle can no longer be changed.";
+  if (data.status === "sold") return "This vehicle can no longer be changed.";
   return null;
 }
 
@@ -157,7 +157,8 @@ export async function reprocessMedia(id: string): Promise<{ ok?: string; error?:
 
 export async function saveFlaw(id: string, label: string): Promise<{ ok?: string; error?: string }> {
   const { supabase } = await staffClient();
-  const trimmed = label.trim().slice(0, 120);
+  const trimmed = label.trim();
+  if (trimmed.length > 120) return { error: "Keep the flaw label under 120 characters." };
   const { data, error } = await supabase
     .from("vehicle_media")
     .update({ flaw_label: trimmed || null })

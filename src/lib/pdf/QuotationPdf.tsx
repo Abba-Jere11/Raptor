@@ -2,6 +2,7 @@ import path from "node:path";
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatDate, formatMoney } from "@/lib/format";
 import { LINE_KIND_LABEL, destinationLabel, vehicleTitle, type QuoteDocument } from "@/lib/quotes";
+import { RAG_COMPANY } from "@/lib/company";
 
 const FONTS = path.join(process.cwd(), "src", "lib", "pdf", "fonts");
 const LOGO = path.join(process.cwd(), "public", "brand", "lockup-light.png");
@@ -33,7 +34,7 @@ const C = { white: "#FFFFFF", platinum: "#E9EAEC", crimson: "#C62838", slate: "#
 const s = StyleSheet.create({
   page: { fontFamily: "Inter", fontSize: 9.5, color: C.charcoal, paddingTop: 40, paddingBottom: 64, paddingHorizontal: 44 },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  logo: { width: 132, height: 44, objectFit: "contain" },
+  logo: { width: 145, height: 96, objectFit: "contain" },
   docTitle: { fontFamily: "Jakarta", fontWeight: 700, fontSize: 20, letterSpacing: 3, textAlign: "right" },
   number: { fontFamily: "Mono", fontSize: 10, textAlign: "right", marginTop: 4 },
   draft: { color: C.crimson, fontFamily: "Jakarta", fontWeight: 700, fontSize: 9, letterSpacing: 2, textAlign: "right", marginTop: 4 },
@@ -43,6 +44,7 @@ const s = StyleSheet.create({
   strong: { fontWeight: 600 },
   vehicle: { fontFamily: "Jakarta", fontWeight: 600, fontSize: 12.5, marginBottom: 2 },
   muted: { color: C.slate },
+  vehiclePhoto: { width: "100%", height: 168, objectFit: "cover", borderRadius: 6, marginBottom: 12 },
   tableHead: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: C.charcoal, paddingBottom: 5, marginTop: 16 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: C.platinum, paddingVertical: 6 },
   cellLabel: { flex: 1 },
@@ -60,7 +62,7 @@ const s = StyleSheet.create({
 const usd = (cents: number) => formatMoney({ cents, currency: "USD" }, { cents: cents % 100 !== 0 });
 
 export function QuotationPdf({ doc, draft }: { doc: QuoteDocument; draft?: boolean }) {
-  const { quote, lines, local, customer, vehicle, destination, settings, totals } = doc;
+  const { quote, lines, local, customer, vehicle, destination, settings, totals, vehicleImage } = doc;
   const issued = quote.sent_at ?? new Date().toISOString();
   const legal = settings.legal_name?.trim() || "Raptors Auto Group";
   const ordered = [...lines].sort((a, b) => (a.kind === "vehicle" ? -1 : b.kind === "vehicle" ? 1 : a.position - b.position));
@@ -95,13 +97,17 @@ export function QuotationPdf({ doc, draft }: { doc: QuoteDocument; draft?: boole
           </View>
         </View>
 
+        {vehicleImage ? (
+          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt
+          <Image src={vehicleImage} style={s.vehiclePhoto} />
+        ) : null}
         <Text style={s.vehicle}>
           {vehicleTitle(vehicle)}
           {vehicle.exterior ? ` · ${vehicle.exterior}` : ""}
         </Text>
         <Text style={s.muted}>
           Shipping to {destinationLabel(destination)}
-          {method ? ` · ${method}` : ""} · Stock {vehicle.stock_number} · VIN {vehicle.vin}
+          {method ? ` · ${method}` : ""} · Stock {vehicle.stock_number}
         </Text>
 
         <View style={s.tableHead}>
@@ -147,14 +153,26 @@ export function QuotationPdf({ doc, draft }: { doc: QuoteDocument; draft?: boole
           {quote.not_included}
         </Text>
         {quote.customer_note && <Text style={s.note}>{quote.customer_note}</Text>}
+        <View style={s.box} wrap={false}>
+          <Text style={s.boxTitle}>Payment instructions</Text>
+          <Text>Account name: {RAG_COMPANY.bank.accountName}</Text>
+          <Text>Bank: {RAG_COMPANY.bank.name}</Text>
+          <Text>Account number: {RAG_COMPANY.bank.accountNumber}</Text>
+          <Text>Routing number: {RAG_COMPANY.bank.routingNumber}</Text>
+          <Text>SWIFT code: {RAG_COMPANY.bank.swiftCode}</Text>
+          <Text>Bank address: {RAG_COMPANY.bank.address}</Text>
+          <Text>Zelle: {RAG_COMPANY.zelleEmail}</Text>
+        </View>
+
         <Text style={s.note}>
-          Prices in USD. Payment by international bank transfer only. To accept, reply to the email this quotation came with or contact your Raptors
+          Prices in USD. Payment may be made by international bank transfer or Zelle. To accept, reply to the email this quotation came with or contact your Raptors
           representative. An expired quotation cannot become an invoice.
         </Text>
 
         <Text style={s.footer} fixed>
-          {legal}
+          {RAG_COMPANY.legalName}
           {settings.licence ? ` · Dealer licence ${settings.licence}` : ""}
+          {` · ${RAG_COMPANY.businessAddress.replace(/\n/g, " · ")}`}
           {settings.city ? ` · ${settings.city}` : ""} · Your representative: reply to the email this quotation came with.
         </Text>
       </Page>

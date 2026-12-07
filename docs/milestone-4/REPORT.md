@@ -13,7 +13,7 @@ Mock Ferraris stay in the staff portals. They are labelled MOCK DATA and are exc
 | `/inventory` with shareable filters, sort, 24 then Load more, on-device favourites, and an empty state | `src/app/inventory/page.tsx` | Done |
 | `/inventory/[slug]` with gallery, flaws, facts only when present, similar vehicles and structured data | `src/app/inventory/[slug]/page.tsx` | Done |
 | 360° only when 24 or more ready frames exist. Video only when an https link is stored | `src/components/inventory/VehicleGallery.tsx` | Done |
-| History or inspection only when marked for the public page. Title images never | Public media view and `/media/[id]` | Done |
+| History or inspection only when marked for the public page. Title images never | Public media view and `/api/media/[id]` | Done |
 | Shipping panel says "We will confirm". No countries, rates, duty or documents stated as fact | Vehicle page | Done |
 | No quote form and no WhatsApp button | Vehicle page | Done |
 | Holding page links to the inventory | `src/app/page.tsx` | Done |

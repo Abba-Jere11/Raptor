@@ -7,7 +7,6 @@ const uniqueVin = () => `ZFF67NFA2E${String(Math.floor(1000000 + Math.random() *
 
 async function publishAvailableVehicle() {
   const admin = await signInAal2(TEST.admin.email, TEST.admin.password, TEST.admin.totp);
-  const ceo = await signInAal2(TEST.ceo.email, TEST.ceo.password, TEST.ceo.totp);
   const created = await admin
     .from("vehicles")
     .insert({
@@ -20,13 +19,11 @@ async function publishAvailableVehicle() {
       location: "Miami, FL",
       title_status: "clean",
       is_mock: false,
+      status: "available",
     })
     .select("id")
     .single();
   expect(created.error).toBeNull();
-  expect((await admin.from("vehicles").update({ status: "submitted" }).eq("id", created.data!.id)).error).toBeNull();
-  expect((await ceo.rpc("approve_vehicle", { p_id: created.data!.id })).error).toBeNull();
-  expect((await admin.from("vehicles").update({ status: "available" }).eq("id", created.data!.id)).error).toBeNull();
   return created.data!.id as string;
 }
 

@@ -4,6 +4,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import type { InvoiceDocument } from "@/lib/order-document";
 import { depositSchedule } from "@/lib/orders";
 import { LINE_KIND_LABEL, destinationLabel, vehicleTitle } from "@/lib/quotes";
+import { RAG_COMPANY } from "@/lib/company";
 
 const FONTS = path.join(process.cwd(), "src", "lib", "pdf", "fonts");
 const LOGO = path.join(process.cwd(), "public", "brand", "lockup-light.png");
@@ -35,7 +36,7 @@ const C = { white: "#FFFFFF", platinum: "#E9EAEC", crimson: "#C62838", slate: "#
 const s = StyleSheet.create({
   page: { fontFamily: "Inter", fontSize: 9.5, color: C.charcoal, paddingTop: 40, paddingBottom: 64, paddingHorizontal: 44 },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  logo: { width: 132, height: 44, objectFit: "contain" },
+  logo: { width: 145, height: 96, objectFit: "contain" },
   docTitle: { fontFamily: "Jakarta", fontWeight: 700, fontSize: 20, letterSpacing: 3, textAlign: "right" },
   number: { fontFamily: "Mono", fontSize: 10, textAlign: "right", marginTop: 4 },
   draft: { color: C.crimson, fontFamily: "Jakarta", fontWeight: 700, fontSize: 9, letterSpacing: 2, textAlign: "right", marginTop: 4 },
@@ -45,6 +46,7 @@ const s = StyleSheet.create({
   strong: { fontWeight: 600 },
   vehicle: { fontFamily: "Jakarta", fontWeight: 600, fontSize: 12.5, marginBottom: 2 },
   muted: { color: C.slate },
+  vehiclePhoto: { width: "100%", height: 168, objectFit: "cover", borderRadius: 6, marginBottom: 12 },
   tableHead: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: C.charcoal, paddingBottom: 5, marginTop: 16 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: C.platinum, paddingVertical: 6 },
   cellLabel: { flex: 1 },
@@ -62,7 +64,7 @@ const s = StyleSheet.create({
 const usd = (cents: number) => formatMoney({ cents, currency: "USD" }, { cents: cents % 100 !== 0 });
 
 export function InvoicePdf({ doc, draft }: { doc: InvoiceDocument; draft?: boolean }) {
-  const { invoice, lines, local, customer, vehicle, destination, settings, totals } = doc;
+  const { invoice, lines, local, customer, vehicle, destination, settings, totals, vehicleImage } = doc;
   const issued = invoice.sent_at ?? new Date().toISOString();
   const legal = settings.legal_name?.trim() || "Raptors Auto Group";
   const ordered = [...lines].sort((a, b) => (a.kind === "vehicle" ? -1 : b.kind === "vehicle" ? 1 : a.position - b.position));
@@ -99,13 +101,17 @@ export function InvoicePdf({ doc, draft }: { doc: InvoiceDocument; draft?: boole
           </View>
         </View>
 
+        {vehicleImage ? (
+          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt
+          <Image src={vehicleImage} style={s.vehiclePhoto} />
+        ) : null}
         <Text style={s.vehicle}>
           {vehicleTitle(vehicle)}
           {vehicle.exterior ? ` · ${vehicle.exterior}` : ""}
         </Text>
         <Text style={s.muted}>
           Shipping to {destinationLabel(destination)}
-          {method ? ` · ${method}` : ""} · Stock {vehicle.stock_number} · VIN {vehicle.vin}
+          {method ? ` · ${method}` : ""} · Stock {vehicle.stock_number}
         </Text>
 
         <View style={s.tableHead}>
@@ -150,14 +156,15 @@ export function InvoicePdf({ doc, draft }: { doc: InvoiceDocument; draft?: boole
 
         <View style={s.box} wrap={false}>
           <Text style={s.boxTitle}>Pay by international bank transfer only</Text>
-          {settings.bank_name ? (
+          {settings.bank_name || RAG_COMPANY.bank.name ? (
             <>
-              <Text>Bank: {settings.bank_name}</Text>
-              <Text>Account name: {settings.account_name}</Text>
-              <Text>Account number: {settings.account_number}</Text>
-              {settings.routing ? <Text>Routing: {settings.routing}</Text> : null}
-              {settings.swift ? <Text>SWIFT: {settings.swift}</Text> : null}
-              {settings.bank_address ? <Text>{settings.bank_address}</Text> : null}
+              <Text>Account name: {settings.account_name || RAG_COMPANY.bank.accountName}</Text>
+              <Text>Bank: {settings.bank_name || RAG_COMPANY.bank.name}</Text>
+              <Text>Account number: {settings.account_number || RAG_COMPANY.bank.accountNumber}</Text>
+              <Text>Routing number: {settings.routing || RAG_COMPANY.bank.routingNumber}</Text>
+              <Text>SWIFT code: {settings.swift || RAG_COMPANY.bank.swiftCode}</Text>
+              <Text>Bank address: {settings.bank_address || RAG_COMPANY.bank.address}</Text>
+              <Text>Zelle: {settings.zelle_email || RAG_COMPANY.zelleEmail}</Text>
               {settings.wire_notes ? <Text style={[s.muted, { marginTop: 6 }]}>{settings.wire_notes}</Text> : null}
             </>
           ) : (
@@ -193,8 +200,9 @@ export function InvoicePdf({ doc, draft }: { doc: InvoiceDocument; draft?: boole
         {invoice.notes && <Text style={s.note}>{invoice.notes}</Text>}
 
         <Text style={s.footer} fixed>
-          {legal}
+          {RAG_COMPANY.legalName}
           {settings.licence ? ` · Dealer licence ${settings.licence}` : ""}
+          {` · ${RAG_COMPANY.businessAddress.replace(/\n/g, " · ")}`}
           {settings.city ? ` · ${settings.city}` : ""} · Reply to the email this invoice came with.
         </Text>
       </Page>

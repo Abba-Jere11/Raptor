@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import sharp from "sharp";
-import { IMAGE_READ_ERROR } from "@/lib/media/files";
+import { IMAGE_READ_ERROR, mediaFileUrl } from "@/lib/media/files";
 import { verifyMuxSignature } from "@/lib/media/mux-signature";
 import { renderStill } from "@/lib/media/render";
 
 describe("image renditions", () => {
+  it("uses the application API path for media files", () => {
+    expect(mediaFileUrl("media-id", "email")).toBe("/api/media/media-id?variant=email");
+  });
+
   it("makes a gallery and a thumb from a real image", async () => {
     const png = await sharp({ create: { width: 20, height: 10, channels: 3, background: "#245" } }).png().toBuffer();
     const rendered = await renderStill(png);

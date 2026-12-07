@@ -9,13 +9,12 @@ describe("audit log", () => {
     const vin = `ZFF67NFA2D0${String(Math.floor(100000 + Math.random() * 899999))}`;
     const { data: v } = await admin
       .from("vehicles")
-      .insert({ vin, year: 2013, make: "Ferrari", model: "458 Spider", price_cents: 11100000 })
+      .insert({ vin, year: 2013, make: "Ferrari", model: "458 Spider", price_cents: 11100000, status: "available" })
       .select("id")
       .single();
     await admin.from("vehicles").update({ location: "Tampa, FL" }).eq("id", v!.id);
-    await admin.from("vehicles").update({ status: "submitted" }).eq("id", v!.id);
-    await ceo.rpc("approve_vehicle", { p_id: v!.id });
     await admin.from("vehicles").update({ status: "withdrawn", withdrawn_reason: "test" }).eq("id", v!.id);
+    await admin.from("vehicles").update({ status: "available" }).eq("id", v!.id);
     await admin.from("vehicle_costs").insert({ vehicle_id: v!.id, kind: "other", amount_cents: 1000, note: "audit" });
 
     const { data: rows } = await ceo.from("audit_log").select("*").eq("row_id", v!.id).order("at");

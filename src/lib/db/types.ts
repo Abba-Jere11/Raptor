@@ -2,6 +2,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type StaffRole = "ceo" | "administrator" | "sales" | "finance";
 export type StaffStatus = "active" | "deactivated";
+export type FormReferenceCategory = "make" | "model" | "body" | "fuel" | "transmission" | "drivetrain" | "condition" | "country" | "port" | "shipping_method";
 export type AuthorisationStatus = "pending" | "consumed" | "revoked";
 export type VehicleStatus = "draft" | "submitted" | "approved" | "available" | "reserved" | "sold" | "withdrawn";
 export type TitleStatus = "clean" | "rebuilt" | "pending";
@@ -50,6 +51,10 @@ export type AcceptanceMethod = "email" | "whatsapp" | "phone" | "in_person";
 export type TemplateStatus = "draft" | "approved";
 export type TemplateAudience = "customer" | "staff";
 export type NotificationStatus = "sent" | "failed" | "held";
+export type CustomerCommunicationKind = "manual_reply" | "acknowledgement" | "quotation" | "order" | "payment" | "invoice" | "receipt" | "other";
+export type CustomerCommunicationStatus = "pending" | "sent" | "failed";
+export type PublicSubmissionStatus = "new" | "contacted" | "closed" | "spam";
+export type DashboardNotificationSource = "approval" | "enquiry" | "vehicle_request" | "quote" | "order" | "shipment";
 export type ContentStatus = "draft" | "published";
 export type ProposalStatus = "pending" | "approved" | "declined" | "withdrawn";
 export type ApprovalStatus = "pending" | "approved" | "declined" | "cancelled";
@@ -70,6 +75,20 @@ export type StaffUser = {
   updated_at: string;
 };
 
+export type FormReferenceValue = {
+  id: string;
+  category: FormReferenceCategory;
+  name: string;
+  parent_id: string | null;
+  parent_category: FormReferenceCategory | null;
+  active: boolean;
+  source_key: string | null;
+  aliases: string[];
+  source_metadata: Json;
+  created_at: string;
+  updated_at: string;
+};
+
 export type StaffAuthorisation = {
   id: string;
   email: string;
@@ -86,10 +105,14 @@ export type Vehicle = {
   id: string;
   slug: string;
   stock_number: string;
-  vin: string;
+  vin: string | null;
   year: number;
   make: string;
   model: string;
+  make_manual: boolean;
+  model_manual: boolean;
+  make_reference_id: string | null;
+  model_reference_id: string | null;
   trim: string | null;
   body: string | null;
   fuel: string | null;
@@ -124,7 +147,7 @@ export type PublicVehicle = {
   id: string;
   slug: string;
   stock_number: string;
-  vin: string;
+  vin: string | null;
   year: number;
   make: string;
   model: string;
@@ -242,6 +265,9 @@ export type SiteSettings = {
   swift: string | null;
   bank_address: string | null;
   wire_notes: string | null;
+  zelle_email: string | null;
+  business_address: string | null;
+  correspondence_address: string | null;
   default_deposit_cents: number | null;
   updated_at: string;
   updated_by: string | null;
@@ -401,6 +427,8 @@ export type Destination = {
   id: string;
   country: string;
   port: string;
+  country_manual: boolean;
+  port_manual: boolean;
   status: DestinationStatus;
   notes: string | null;
   methods: string | null;
@@ -541,15 +569,40 @@ export type Customer = {
   updated_at: string;
 };
 
+export type SourcingDetails = {
+  make: string | null;
+  model: string | null;
+  make_reference_id: string | null;
+  model_reference_id: string | null;
+  variant: string | null;
+  year_preference: string | null;
+  budget: string | null;
+  budget_max: string | null;
+  budget_currency: string | null;
+  condition: string | null;
+  body_style: string | null;
+  mileage: string | null;
+  color: string | null;
+  destination: string | null;
+  destination_country: string | null;
+  destination_port: string | null;
+  destination_country_id: string | null;
+  destination_port_id: string | null;
+  timeframe: string | null;
+};
+
 export type Enquiry = {
   id: string;
   reference: string;
   kind: EnquiryKind;
   customer_id: string;
   vehicle_id: string | null;
+  vehicle_snapshot: string | null;
+  vehicle_stock_snapshot: string | null;
   destination_id: string | null;
   destination_other: string | null;
   message: string | null;
+  subject: string | null;
   preferred_contact: ContactPreference;
   status: EnquiryStatus;
   assigned_to: string | null;
@@ -568,6 +621,38 @@ export type EnquiryEvent = {
   note: string | null;
   actor_id: string | null;
   at: string;
+};
+
+export type VehicleRequest = {
+  id: string;
+  reference: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  preferred_contact: ContactPreference;
+  make: string;
+  model: string;
+  condition: string | null;
+  year_range: string | null;
+  steering: string | null;
+  options: string | null;
+  country: string | null;
+  port: string | null;
+  budget_cents: number | null;
+  timing: string | null;
+  message: string | null;
+  source_path: string | null;
+  status: PublicSubmissionStatus;
+  assigned_to: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type StaffNotificationRead = {
+  staff_id: string;
+  source_type: DashboardNotificationSource;
+  source_id: string;
+  read_at: string;
 };
 
 export type Quote = {
@@ -658,6 +743,86 @@ export type NotificationLogEntry = {
   quote_id: string | null;
   order_id: string | null;
   sent_by: string | null;
+};
+
+export type CustomerCommunication = {
+  id: string;
+  kind: CustomerCommunicationKind;
+  status: CustomerCommunicationStatus;
+  enquiry_id: string | null;
+  mail_conversation_id: string | null;
+  quote_id: string | null;
+  order_id: string | null;
+  to_email: string;
+  to_emails: string[];
+  cc_emails: string[];
+  bcc_emails: string[];
+  from_email: string | null;
+  direction: "inbound" | "outbound";
+  message_id: string | null;
+  in_reply_to: string | null;
+  references_header: string | null;
+  subject: string;
+  text_body: string;
+  html_body: string;
+  provider: "resend" | "mailpit" | "none";
+  provider_id: string | null;
+  error: string | null;
+  sent_by: string;
+  idempotency_key: string;
+  created_at: string;
+  sent_at: string | null;
+};
+
+export type MailConversation = {
+  id: string;
+  customer_id: string | null;
+  enquiry_id: string | null;
+  subject: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MailConversationState = {
+  mail_conversation_id: string;
+  staff_id: string;
+  is_read: boolean;
+  is_starred: boolean;
+  snoozed_until: string | null;
+  archived_at: string | null;
+  trashed_at: string | null;
+  spam_at: string | null;
+  updated_at: string;
+};
+
+export type MailDraft = {
+  id: string;
+  created_by: string;
+  mail_conversation_id: string | null;
+  enquiry_id: string | null;
+  customer_id: string | null;
+  to_emails: string[];
+  cc_emails: string[];
+  bcc_emails: string[];
+  subject: string;
+  text_body: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MailAttachment = {
+  id: string;
+  created_by: string;
+  draft_id: string | null;
+  communication_id: string | null;
+  storage_path: string;
+  filename: string;
+  mime_type: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+  byte_size: number;
+  source_kind: "upload" | "quotation" | "invoice" | "vehicle_image";
+  source_record_id: string | null;
+  created_at: string;
 };
 
 export type Order = {
@@ -796,6 +961,11 @@ export type Database = {
   public: {
     Tables: {
       staff_users: Table<StaffUser, Partial<StaffUser> & Pick<StaffUser, "id" | "email" | "name" | "role">, Partial<StaffUser>>;
+      form_reference_values: Table<
+        FormReferenceValue,
+        Pick<FormReferenceValue, "category" | "name"> & Partial<Pick<FormReferenceValue, "parent_id" | "active">>,
+        Partial<Pick<FormReferenceValue, "name" | "active" | "aliases">>
+      >;
       staff_authorisations: Table<StaffAuthorisation, Partial<StaffAuthorisation> & Pick<StaffAuthorisation, "email" | "role">, Partial<StaffAuthorisation>>;
       vehicles: Table<Vehicle, Partial<Vehicle> & Pick<Vehicle, "vin" | "year" | "make" | "model" | "price_cents">, Partial<Vehicle>>;
       vehicle_costs: Table<VehicleCost, Partial<VehicleCost> & Pick<VehicleCost, "vehicle_id" | "kind" | "amount_cents">, Partial<VehicleCost>>;
@@ -847,6 +1017,7 @@ export type Database = {
       >;
       customers: Table<Customer, never, Partial<Customer>>;
       enquiries: Table<Enquiry, never, Partial<Enquiry>>;
+      enquiry_sourcing_details: Table<SourcingDetails & { enquiry_id: string }, never, never>;
       enquiry_events: Table<EnquiryEvent, Partial<EnquiryEvent> & Pick<EnquiryEvent, "enquiry_id" | "kind">, never>;
       quotes: Table<Quote, never, Partial<Quote>>;
       quote_lines: Table<QuoteLine, Partial<QuoteLine> & Pick<QuoteLine, "quote_id" | "kind" | "label" | "amount_cents">, Partial<QuoteLine>>;
@@ -859,6 +1030,33 @@ export type Database = {
         EmailTemplate,
         Partial<EmailTemplate> & Pick<EmailTemplate, "key" | "audience" | "name" | "subject" | "heading" | "body">,
         Partial<EmailTemplate>
+      >;
+      customer_communications: Table<
+        CustomerCommunication,
+        Partial<CustomerCommunication> & Pick<CustomerCommunication, "kind" | "to_email" | "subject" | "text_body" | "html_body" | "sent_by" | "idempotency_key">,
+        Partial<CustomerCommunication>
+      >;
+      mail_conversations: Table<
+        MailConversation,
+        Partial<MailConversation>,
+        Partial<MailConversation>
+      >;
+      mail_conversation_states: Table<
+        MailConversationState,
+        Partial<MailConversationState> & Pick<MailConversationState, "mail_conversation_id" | "staff_id">,
+        Partial<MailConversationState>
+      >;
+      mail_drafts: Table<MailDraft, Partial<MailDraft> & Pick<MailDraft, "created_by">, Partial<MailDraft>>;
+      mail_attachments: Table<
+        MailAttachment,
+        Partial<MailAttachment> & Pick<MailAttachment, "created_by" | "storage_path" | "filename" | "mime_type" | "byte_size">,
+        Partial<MailAttachment>
+      >;
+      vehicle_requests: Table<VehicleRequest, never, Partial<VehicleRequest>>;
+      staff_notification_reads: Table<
+        StaffNotificationRead,
+        Pick<StaffNotificationRead, "staff_id" | "source_type" | "source_id"> & Partial<Pick<StaffNotificationRead, "read_at">>,
+        Partial<Pick<StaffNotificationRead, "read_at">>
       >;
       notification_log: Table<
         NotificationLogEntry,
@@ -877,6 +1075,11 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      search_active_vehicle_models: {
+        Args: { p_make_id: string; p_search: string; p_offset: number };
+        Returns: { id: string; name: string; parent_id: string; aliases: string[] }[];
+      };
+      form_reference_usage_all: { Args: Record<string, never>; Returns: { id: string; usage_count: number }[] };
       approve_vehicle: { Args: { p_id: string }; Returns: Vehicle };
       decline_vehicle: { Args: { p_id: string; p_reason: string }; Returns: Vehicle };
       propose_vehicle_change: { Args: { p_vehicle_id: string; p_payload: Json; p_reason: string }; Returns: ApprovalRequest };
@@ -922,10 +1125,28 @@ export type Database = {
           p_message: string | null;
           p_rate_key: string;
           p_source_path: string | null;
+          p_subject?: string | null;
+        };
+        Returns: { enquiry_id: string; reference: string }[];
+      };
+      submit_sourcing_enquiry: {
+        Args: {
+          p_name: string;
+          p_email: string;
+          p_whatsapp: string | null;
+          p_preferred: ContactPreference;
+          p_vehicle_id: string | null;
+          p_destination_id: string | null;
+          p_destination_other: string | null;
+          p_message: string | null;
+          p_rate_key: string;
+          p_source_path: string | null;
+          p_details: SourcingDetails;
         };
         Returns: { enquiry_id: string; reference: string }[];
       };
       create_quote: { Args: { p_enquiry_id: string; p_destination_id: string | null }; Returns: Quote };
+      create_sourcing_quote: { Args: { p_enquiry_id: string; p_destination_id: string | null; p_vehicle_id: string }; Returns: Quote };
       preview_quote: { Args: { p_id: string }; Returns: Quote };
       send_quote: { Args: { p_id: string }; Returns: Quote };
       attach_quote_pdf: { Args: { p_id: string; p_path: string }; Returns: Quote };
@@ -971,7 +1192,6 @@ export type Database = {
       cancel_order: { Args: { p_id: string; p_reason: string }; Returns: Order };
       set_order_status: { Args: { p_id: string; p_status: OrderStatus }; Returns: Order };
       order_allows_step: { Args: { p_order_id: string; p_step: OrderOverrideStep }; Returns: boolean };
-      wire_settings_ready: { Args: Record<string, never>; Returns: boolean };
     };
     Enums: {
       staff_role: StaffRole;
@@ -1000,6 +1220,7 @@ export type Database = {
       template_status: TemplateStatus;
       template_audience: TemplateAudience;
       notification_status: NotificationStatus;
+      public_submission_status: PublicSubmissionStatus;
       order_status: OrderStatus;
       invoice_doc_status: InvoiceDocStatus;
       payment_kind: PaymentKind;

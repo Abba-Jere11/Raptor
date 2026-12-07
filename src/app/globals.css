@@ -87,6 +87,29 @@
   }
 }
 
+@layer utilities {
+  .vehicle-detail-page .shell {
+    max-width: calc(1600px + 40px);
+    padding-inline: 20px;
+  }
+  [data-inventory-view="list"] [data-inventory-grid] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (width >= 40rem) {
+    [data-inventory-view="list"] [data-inventory-card-link] {
+      display: grid;
+      grid-template-columns: minmax(180px, 36%) minmax(0, 1fr);
+    }
+    [data-inventory-view="list"] [data-inventory-card-photo] {
+      height: 100%;
+    }
+    [data-inventory-view="list"] [data-inventory-card-photo] > div:first-child {
+      height: 100%;
+      min-height: 150px;
+    }
+  }
+}
+
 @utility section-y {
   padding-block: 72px;
   @media (width >= 48rem) {

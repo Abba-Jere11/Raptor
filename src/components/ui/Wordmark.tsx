@@ -1,9 +1,9 @@
 import Image from "next/image";
+import { BRAND_LOGOS } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 
 /**
- * Interim lockup from Master Plan v5 Figure 1 (page 15).
- * A high-resolution final file still replaces this (Decision 8).
+ * Official Raptors Auto Group logo (vector source in public/brand/source/RAG_logo.pdf).
  */
 export function Wordmark({
   tone = "dark",
@@ -15,50 +15,32 @@ export function Wordmark({
   tone?: "dark" | "light";
   subtitle?: string;
   stacked?: boolean;
-  /** Crops the rounded frame baked into the interim lockup file, leaving the emblem and name. */
   bare?: boolean;
   className?: string;
 }) {
-  if (bare && !stacked && tone === "dark") {
-    return (
-      <span
-        className={cn("relative inline-block aspect-[323/74] h-9 overflow-hidden leading-none", className)}
-        role="img"
-        aria-label={`Raptors ${subtitle}`}
-        title="Interim logo from the Master Plan. A high-resolution file still replaces this."
-      >
-        <Image
-          src="/brand/lockup-light.png"
-          alt=""
-          width={657}
-          height={161}
-          className="absolute left-[-19.2%] top-[-51.4%] h-auto w-[203.4%] max-w-none"
-          priority
-        />
-      </span>
-    );
-  }
-  const src =
-    tone === "light"
-      ? stacked
-        ? "/brand/emblem-dark.png"
-        : "/brand/lockup-dark.png"
-      : stacked
-        ? "/brand/emblem-light.png"
-        : "/brand/lockup-light.png";
+  const onDark = tone === "light";
+  const heightClass = stacked
+    ? "h-36 md:h-40"
+    : bare
+      ? "h-12 md:h-14"
+      : "h-14 md:h-16";
+
   return (
     <span
-      className={cn("inline-flex items-center leading-none", className)}
+      className={cn(
+        "inline-flex items-center justify-center leading-none",
+        onDark && "rounded-panel",
+        className,
+      )}
       role="img"
       aria-label={`Raptors ${subtitle}`}
-      title="Interim logo from the Master Plan. A high-resolution file still replaces this."
     >
       <Image
-        src={src}
+        src={onDark ? BRAND_LOGOS.onDark : BRAND_LOGOS.onLight}
         alt=""
-        width={stacked ? 280 : 320}
-        height={stacked ? 160 : 72}
-        className={stacked ? "h-24 w-auto" : "h-10 w-auto"}
+        width={864}
+        height={576}
+        className={cn("w-auto object-contain", heightClass)}
         priority
       />
     </span>

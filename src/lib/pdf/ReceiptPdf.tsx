@@ -3,6 +3,7 @@ import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } f
 import { formatDate, formatMoney } from "@/lib/format";
 import type { ReceiptDocument } from "@/lib/order-document";
 import { vehicleTitle } from "@/lib/quotes";
+import { RAG_COMPANY } from "@/lib/company";
 
 const FONTS = path.join(process.cwd(), "src", "lib", "pdf", "fonts");
 const LOGO = path.join(process.cwd(), "public", "brand", "lockup-light.png");
@@ -34,7 +35,7 @@ const C = { platinum: "#E9EAEC", crimson: "#C62838", slate: "#68717B", charcoal:
 const s = StyleSheet.create({
   page: { fontFamily: "Inter", fontSize: 9.5, color: C.charcoal, paddingTop: 40, paddingBottom: 64, paddingHorizontal: 44 },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  logo: { width: 132, height: 44, objectFit: "contain" },
+  logo: { width: 145, height: 96, objectFit: "contain" },
   docTitle: { fontFamily: "Jakarta", fontWeight: 700, fontSize: 20, letterSpacing: 3, textAlign: "right" },
   number: { fontFamily: "Mono", fontSize: 10, textAlign: "right", marginTop: 4 },
   rule: { height: 2, backgroundColor: C.crimson, marginTop: 16, marginBottom: 18 },
@@ -42,6 +43,7 @@ const s = StyleSheet.create({
   strong: { fontWeight: 600 },
   vehicle: { fontFamily: "Jakarta", fontWeight: 600, fontSize: 12.5, marginBottom: 2 },
   muted: { color: C.slate },
+  vehiclePhoto: { width: "100%", height: 140, objectFit: "cover", borderRadius: 6, marginTop: 12, marginBottom: 8 },
   box: { marginTop: 18, padding: 12, borderWidth: 0.75, borderColor: C.silver, borderRadius: 6 },
   row: { flexDirection: "row", paddingVertical: 5 },
   cellLabel: { flex: 1 },
@@ -56,7 +58,7 @@ const s = StyleSheet.create({
 const usd = (cents: number) => formatMoney({ cents, currency: "USD" }, { cents: cents % 100 !== 0 });
 
 export function ReceiptPdf({ doc }: { doc: ReceiptDocument }) {
-  const { receipt, order, invoice, customer, vehicle, settings } = doc;
+  const { receipt, order, invoice, payment, customer, vehicle, settings, vehicleImage } = doc;
   const legal = settings.legal_name?.trim() || "Raptors Auto Group";
 
   return (
@@ -77,7 +79,11 @@ export function ReceiptPdf({ doc }: { doc: ReceiptDocument }) {
         <Text style={s.strong}>{customer.name}</Text>
         <Text style={s.muted}>{customer.email}</Text>
 
-        <Text style={[s.vehicle, { marginTop: 16 }]}>{vehicleTitle(vehicle)}</Text>
+        {vehicleImage ? (
+          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt
+          <Image src={vehicleImage} style={s.vehiclePhoto} />
+        ) : null}
+        <Text style={[s.vehicle, { marginTop: vehicleImage ? 0 : 16 }]}>{vehicleTitle(vehicle)}</Text>
         <Text style={s.muted}>
           Order {order.reference} · Stock {vehicle.stock_number}
           {invoice?.number ? ` · Invoice ${invoice.number}` : ""}
@@ -88,6 +94,12 @@ export function ReceiptPdf({ doc }: { doc: ReceiptDocument }) {
             <Text style={s.cellLabel}>This payment</Text>
             <Text style={s.cellAmount}>{usd(receipt.amount_cents)}</Text>
           </View>
+          {payment && (
+            <View style={s.row}>
+              <Text style={s.cellLabel}>Payment category</Text>
+              <Text style={s.cellAmount}>{payment.kind.replace(/_/g, " ")}</Text>
+            </View>
+          )}
           <View style={s.row}>
             <Text style={s.cellLabel}>Issued</Text>
             <Text style={s.cellAmount}>{formatDate(receipt.issued_at)}</Text>
@@ -103,14 +115,25 @@ export function ReceiptPdf({ doc }: { doc: ReceiptDocument }) {
           {receipt.paid_in_full ? <Text style={[s.strong, { marginTop: 8 }]}>Paid in full.</Text> : null}
         </View>
 
+        <View style={s.box} wrap={false}>
+          <Text style={s.label}>RAPTORS AUTO GROUP LLC</Text>
+          <Text style={s.strong}>Business address</Text>
+          <Text>{settings.business_address || RAG_COMPANY.businessAddress}</Text>
+          <Text style={[s.strong, { marginTop: 6 }]}>Correspondence address</Text>
+          <Text>{settings.correspondence_address || RAG_COMPANY.correspondenceAddress}</Text>
+          <Text style={[s.strong, { marginTop: 8 }]}>Zelle</Text>
+          <Text>{settings.zelle_email || RAG_COMPANY.zelleEmail}</Text>
+        </View>
+
         <Text style={s.note}>
-          This receipt is issued only after the funds were seen in the Raptors bank account. It cannot be edited. A correction is a
+          This receipt is issued only after the funds were seen in the Raptors bank account or confirmed Zelle account. It cannot be edited. A correction is a
           new, linked entry.
         </Text>
 
         <Text style={s.footer} fixed>
-          {legal}
+          {RAG_COMPANY.legalName}
           {settings.licence ? ` · Dealer licence ${settings.licence}` : ""}
+          {` · ${RAG_COMPANY.businessAddress.replace(/\n/g, " · ")}`}
           {settings.city ? ` · ${settings.city}` : ""}
         </Text>
       </Page>

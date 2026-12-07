@@ -1,0 +1,522 @@
+country,country_iso2,port_name,port_type,source_status,sort_order
+Afghanistan,AF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Albania,AL,Durres,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Albania,AL,Vlore,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Algeria,DZ,Algiers,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Algeria,DZ,Oran,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Algeria,DZ,Annaba,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Algeria,DZ,Djen Djen,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+American Samoa,AS,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Andorra,AD,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Angola,AO,Luanda,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Angola,AO,Lobito,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Angola,AO,Namibe,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Anguilla,AI,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Antarctica,AQ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Antigua and Barbuda,AG,St John’s,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Argentina,AR,Buenos Aires,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Argentina,AR,Rosario,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Argentina,AR,Bahia Blanca,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Armenia,AM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Aruba,AW,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Australia,AU,Melbourne,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Australia,AU,Sydney,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Australia,AU,Brisbane,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Australia,AU,Fremantle,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Australia,AU,Adelaide,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Australia,AU,Darwin,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+Australia,AU,Port Hedland,seaport,curated known commercial port; verify operational/vehicle handling before relying,7
+Australia,AU,Newcastle,seaport,curated known commercial port; verify operational/vehicle handling before relying,8
+Australia,AU,Townsville,seaport,curated known commercial port; verify operational/vehicle handling before relying,9
+Austria,AT,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Azerbaijan,AZ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Bahamas,BS,Freeport,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Bahamas,BS,Nassau,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Bahrain,BH,Khalifa Bin Salman,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Bangladesh,BD,Chattogram,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Bangladesh,BD,Mongla,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Bangladesh,BD,Payra,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Barbados,BB,Bridgetown,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Belarus,BY,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Belgium,BE,Antwerp,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Belgium,BE,Zeebrugge,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Belize,BZ,Belize City,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Benin,BJ,Cotonou,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Bermuda,BM,Hamilton,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Bhutan,BT,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Bolivia,BO,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+"Bonaire, Sint Eustatius and Saba",BQ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Bosnia and Herzegovina,BA,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Botswana,BW,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Bouvet Island,BV,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Brazil,BR,Santos,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Brazil,BR,Paranagua,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Brazil,BR,Rio Grande,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Brazil,BR,Itajai,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Brazil,BR,Rio de Janeiro,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Brazil,BR,Suape,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+British Indian Ocean Territory,IO,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Brunei Darussalam,BN,Muara,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Bulgaria,BG,Varna,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Bulgaria,BG,Burgas,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Burkina Faso,BF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Burundi,BI,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Cabo Verde,CV,Praia,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Cabo Verde,CV,Mindelo,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Cambodia,KH,Sihanoukville,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Cameroon,CM,Douala,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Cameroon,CM,Kribi,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Cameroon,CM,Limbe,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Canada,CA,Vancouver,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Canada,CA,Prince Rupert,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Canada,CA,Montreal,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Canada,CA,Halifax,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Canada,CA,Saint John,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Canada,CA,Toronto,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+Cayman Islands,KY,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Central African Republic,CF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Chad,TD,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Chile,CL,San Antonio,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Chile,CL,Valparaiso,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Chile,CL,Iquique,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Chile,CL,Antofagasta,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Chile,CL,San Vicente,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+China,CN,Shanghai,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+China,CN,Ningbo-Zhoushan,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+China,CN,Shenzhen,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+China,CN,Guangzhou,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+China,CN,Qingdao,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+China,CN,Tianjin,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+China,CN,Xiamen,seaport,curated known commercial port; verify operational/vehicle handling before relying,7
+China,CN,Dalian,seaport,curated known commercial port; verify operational/vehicle handling before relying,8
+Christmas Island,CX,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Cocos (Keeling) Islands,CC,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Colombia,CO,Cartagena,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Colombia,CO,Buenaventura,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Colombia,CO,Barranquilla,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Colombia,CO,Santa Marta,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Comoros,KM,Moroni,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Comoros,KM,Mutsamudu,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Congo,CG,Pointe-Noire,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+"Congo, The Democratic Republic of the",CD,Matadi,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+"Congo, The Democratic Republic of the",CD,Boma,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Cook Islands,CK,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Costa Rica,CR,Limon,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Costa Rica,CR,Moin,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Costa Rica,CR,Caldera,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Croatia,HR,Rijeka,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Croatia,HR,Split,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Croatia,HR,Ploce,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Cuba,CU,Havana,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Cuba,CU,Mariel,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Cuba,CU,Santiago de Cuba,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Curaçao,CW,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Cyprus,CY,Limassol,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Cyprus,CY,Larnaca,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Czechia,CZ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Côte d'Ivoire,CI,Abidjan,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Côte d'Ivoire,CI,San Pedro,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Denmark,DK,Aarhus,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Denmark,DK,Copenhagen,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Denmark,DK,Fredericia,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Djibouti,DJ,Djibouti,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Dominica,DM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Dominican Republic,DO,Caucedo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Dominican Republic,DO,Rio Haina,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Dominican Republic,DO,Santo Domingo,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Ecuador,EC,Guayaquil,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Ecuador,EC,Posorja,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Ecuador,EC,Manta,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Ecuador,EC,Esmeraldas,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Egypt,EG,Alexandria,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Egypt,EG,Port Said,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Egypt,EG,Damietta,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Egypt,EG,Ain Sokhna,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Egypt,EG,Suez,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+El Salvador,SV,Acajutla,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+El Salvador,SV,La Union,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Equatorial Guinea,GQ,Malabo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Equatorial Guinea,GQ,Bata,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Eritrea,ER,Massawa,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Eritrea,ER,Assab,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Estonia,EE,Tallinn,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Estonia,EE,Muuga,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Eswatini,SZ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Ethiopia,ET,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Falkland Islands (Malvinas),FK,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Faroe Islands,FO,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Fiji,FJ,Suva,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Fiji,FJ,Lautoka,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Finland,FI,Helsinki,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Finland,FI,HaminaKotka,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Finland,FI,Turku,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+France,FR,Marseille-Fos,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+France,FR,Le Havre,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+France,FR,Dunkirk,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+France,FR,Nantes-Saint-Nazaire,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+France,FR,Calais,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+French Guiana,GF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+French Polynesia,PF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+French Southern Territories,TF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Gabon,GA,Owendo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Gabon,GA,Port-Gentil,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Gambia,GM,Banjul,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Georgia,GE,Poti,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Georgia,GE,Batumi,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Germany,DE,Hamburg,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Germany,DE,Bremerhaven,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Germany,DE,Wilhelmshaven,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Germany,DE,Rostock,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Ghana,GH,Tema,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Ghana,GH,Takoradi,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Gibraltar,GI,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Greece,GR,Piraeus,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Greece,GR,Thessaloniki,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Greece,GR,Patras,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Greenland,GL,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Grenada,GD,St George’s,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Guadeloupe,GP,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Guam,GU,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Guatemala,GT,Puerto Quetzal,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Guatemala,GT,Santo Tomas de Castilla,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Guatemala,GT,Puerto Barrios,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Guernsey,GG,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Guinea,GN,Conakry,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Guinea,GN,Kamsar,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Guinea-Bissau,GW,Bissau,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Guyana,GY,Georgetown,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Guyana,GY,New Amsterdam,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Haiti,HT,Port-au-Prince,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Haiti,HT,Cap-Haitien,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Heard Island and McDonald Islands,HM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Holy See (Vatican City State),VA,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Honduras,HN,Puerto Cortes,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Honduras,HN,San Lorenzo,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Hong Kong,HK,Hong Kong,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Hungary,HU,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Iceland,IS,Reykjavik,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Iceland,IS,Grundartangi,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+India,IN,Nhava Sheva,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+India,IN,Mundra,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+India,IN,Chennai,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+India,IN,Kolkata,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+India,IN,Haldia,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+India,IN,Visakhapatnam,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+India,IN,Cochin,seaport,curated known commercial port; verify operational/vehicle handling before relying,7
+India,IN,Deendayal,seaport,curated known commercial port; verify operational/vehicle handling before relying,8
+Indonesia,ID,Tanjung Priok,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Indonesia,ID,Tanjung Perak,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Indonesia,ID,Belawan,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Indonesia,ID,Makassar,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Indonesia,ID,Patimban,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Iran,IR,Bandar Abbas,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Iran,IR,Imam Khomeini,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Iran,IR,Bushehr,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Iran,IR,Chabahar,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Iraq,IQ,Umm Qasr,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Iraq,IQ,Khor Al Zubair,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Ireland,IE,Dublin,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Ireland,IE,Cork,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Ireland,IE,Shannon Foynes,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Isle of Man,IM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Israel,IL,Haifa,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Israel,IL,Ashdod,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Italy,IT,Genoa,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Italy,IT,Gioia Tauro,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Italy,IT,Trieste,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Italy,IT,Venice,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Italy,IT,Livorno,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Italy,IT,Naples,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+Italy,IT,La Spezia,seaport,curated known commercial port; verify operational/vehicle handling before relying,7
+Jamaica,JM,Kingston,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Jamaica,JM,Montego Bay,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Japan,JP,Tokyo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Japan,JP,Yokohama,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Japan,JP,Nagoya,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Japan,JP,Osaka,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Japan,JP,Kobe,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Japan,JP,Hakata,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+Jersey,JE,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Jordan,JO,Aqaba,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Kazakhstan,KZ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Kenya,KE,Mombasa,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Kenya,KE,Lamu,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Kiribati,KI,Betio,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Kiribati,KI,Tarawa,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+North Korea,KP,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+South Korea,KR,Busan,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+South Korea,KR,Incheon,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+South Korea,KR,Gwangyang,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+South Korea,KR,Ulsan,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Kuwait,KW,Shuwaikh,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Kuwait,KW,Shuaiba,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Kyrgyzstan,KG,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Laos,LA,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Latvia,LV,Riga,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Latvia,LV,Ventspils,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Latvia,LV,Liepaja,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Lebanon,LB,Beirut,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Lebanon,LB,Tripoli,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Lesotho,LS,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Liberia,LR,Monrovia,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Liberia,LR,Buchanan,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Libya,LY,Tripoli,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Libya,LY,Benghazi,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Libya,LY,Misrata,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Liechtenstein,LI,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Lithuania,LT,Klaipeda,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Luxembourg,LU,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Macao,MO,Macau,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Madagascar,MG,Toamasina,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Madagascar,MG,Mahajanga,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Madagascar,MG,Toliara,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Malawi,MW,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Malaysia,MY,Port Klang,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Malaysia,MY,Tanjung Pelepas,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Malaysia,MY,Penang,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Malaysia,MY,Kuantan,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Malaysia,MY,Bintulu,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Maldives,MV,Male,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Mali,ML,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Malta,MT,Marsaxlokk,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Malta,MT,Valletta,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Marshall Islands,MH,Majuro,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Martinique,MQ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Mauritania,MR,Nouadhibou,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Mauritania,MR,Nouakchott,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Mauritius,MU,Port Louis,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Mayotte,YT,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Mexico,MX,Manzanillo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Mexico,MX,Lazaro Cardenas,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Mexico,MX,Veracruz,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Mexico,MX,Altamira,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Mexico,MX,Ensenada,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Mexico,MX,Progreso,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+"Micronesia, Federated States of",FM,Pohnpei,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+"Micronesia, Federated States of",FM,Chuuk,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Moldova,MD,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Monaco,MC,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Mongolia,MN,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Montenegro,ME,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Montserrat,MS,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Morocco,MA,Tanger Med,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Morocco,MA,Casablanca,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Morocco,MA,Agadir,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Morocco,MA,Jorf Lasfar,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Mozambique,MZ,Maputo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Mozambique,MZ,Beira,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Mozambique,MZ,Nacala,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Myanmar,MM,Yangon,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Myanmar,MM,Thilawa,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Myanmar,MM,Sittwe,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Namibia,NA,Walvis Bay,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Namibia,NA,Luderitz,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Nauru,NR,Aiwo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Nepal,NP,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Netherlands,NL,Rotterdam,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Netherlands,NL,Amsterdam,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Netherlands,NL,Vlissingen,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Netherlands,NL,Moerdijk,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+New Caledonia,NC,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+New Zealand,NZ,Auckland,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+New Zealand,NZ,Tauranga,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+New Zealand,NZ,Wellington,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+New Zealand,NZ,Lyttelton,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+New Zealand,NZ,Napier,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Nicaragua,NI,Corinto,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Nicaragua,NI,Puerto Sandino,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Niger,NE,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Nigeria,NG,Apapa,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Nigeria,NG,Tin Can Island,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Nigeria,NG,Lekki Deep Sea Port,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Nigeria,NG,Onne,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Nigeria,NG,Calabar,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Nigeria,NG,Warri,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+Niue,NU,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Norfolk Island,NF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+North Macedonia,MK,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Northern Mariana Islands,MP,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Norway,NO,Oslo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Norway,NO,Bergen,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Norway,NO,Stavanger,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Norway,NO,Narvik,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Oman,OM,Sohar,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Oman,OM,Salalah,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Oman,OM,Duqm,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Oman,OM,Muscat,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Pakistan,PK,Karachi,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Pakistan,PK,Port Qasim,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Pakistan,PK,Gwadar,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Palau,PW,Malakal,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+"Palestine, State of",PS,Gaza,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+"Palestine, State of",PS,Ashdod (access/administration varies,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+"Palestine, State of",PS, verify before use),seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Panama,PA,Balboa,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Panama,PA,Cristobal,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Panama,PA,Manzanillo International Terminal,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Panama,PA,Colon Container Terminal,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Papua New Guinea,PG,Port Moresby,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Papua New Guinea,PG,Lae,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Paraguay,PY,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Peru,PE,Callao,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Peru,PE,Paita,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Peru,PE,Matarani,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Philippines,PH,Manila,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Philippines,PH,Subic Bay,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Philippines,PH,Batangas,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Philippines,PH,Cebu,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Philippines,PH,Davao,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Pitcairn,PN,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Poland,PL,Gdansk,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Poland,PL,Gdynia,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Poland,PL,Szczecin-Swinoujscie,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Portugal,PT,Sines,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Portugal,PT,Lisbon,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Portugal,PT,Leixoes,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Portugal,PT,Setubal,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Puerto Rico,PR,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Qatar,QA,Hamad,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Qatar,QA,Doha,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Romania,RO,Constanta,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Russian Federation,RU,St Petersburg,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Russian Federation,RU,Novorossiysk,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Russian Federation,RU,Vladivostok,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Russian Federation,RU,Vostochny,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Russian Federation,RU,Kaliningrad,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Rwanda,RW,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Réunion,RE,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Saint Barthélemy,BL,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+"Saint Helena, Ascension and Tristan da Cunha",SH,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Saint Kitts and Nevis,KN,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Saint Lucia,LC,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Saint Martin (French part),MF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Saint Pierre and Miquelon,PM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Saint Vincent and the Grenadines,VC,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Samoa,WS,Apia,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+San Marino,SM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Sao Tome and Principe,ST,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Saudi Arabia,SA,Jeddah,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Saudi Arabia,SA,King Abdullah,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Saudi Arabia,SA,Dammam,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Saudi Arabia,SA,Jubail,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Saudi Arabia,SA,Yanbu,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Senegal,SN,Dakar,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Serbia,RS,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Seychelles,SC,Victoria,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Sierra Leone,SL,Freetown,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Singapore,SG,Singapore,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Sint Maarten (Dutch part),SX,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Slovakia,SK,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Slovenia,SI,Koper,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Solomon Islands,SB,Honiara,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Somalia,SO,Mogadishu,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Somalia,SO,Berbera,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+South Africa,ZA,Durban,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+South Africa,ZA,Cape Town,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+South Africa,ZA,Ngqura,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+South Africa,ZA,Gqeberha,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+South Africa,ZA,Richards Bay,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+South Africa,ZA,Saldanha Bay,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+South Georgia and the South Sandwich Islands,GS,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+South Sudan,SS,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Spain,ES,Valencia,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Spain,ES,Algeciras,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Spain,ES,Barcelona,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Spain,ES,Bilbao,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Spain,ES,Tarragona,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Spain,ES,Las Palmas,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+Sri Lanka,LK,Colombo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Sri Lanka,LK,Hambantota,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Sri Lanka,LK,Trincomalee,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Sudan,SD,Port Sudan,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Suriname,SR,Paramaribo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Suriname,SR,Nieuw Nickerie,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Svalbard and Jan Mayen,SJ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Sweden,SE,Gothenburg,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Sweden,SE,Stockholm,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Sweden,SE,Helsingborg,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Sweden,SE,Malmo,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Switzerland,CH,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Syria,SY,Latakia,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Syria,SY,Tartus,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Taiwan,TW,Kaohsiung,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Taiwan,TW,Keelung,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Taiwan,TW,Taichung,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Tajikistan,TJ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Tanzania,TZ,Dar es Salaam,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Tanzania,TZ,Tanga,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Tanzania,TZ,Mtwara,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Thailand,TH,Laem Chabang,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Thailand,TH,Bangkok,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Thailand,TH,Map Ta Phut,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Timor-Leste,TL,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Togo,TG,Lome,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Tokelau,TK,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Tonga,TO,Nukualofa,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Trinidad and Tobago,TT,Port of Spain,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Trinidad and Tobago,TT,Point Lisas,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Trinidad and Tobago,TT,Scarborough,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Tunisia,TN,Rades,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Tunisia,TN,Sfax,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Tunisia,TN,Bizerte,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Turkmenistan,TM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Turks and Caicos Islands,TC,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Tuvalu,TV,Funafuti,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Türkiye,TR,Ambarli,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Türkiye,TR,Mersin,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Türkiye,TR,Izmir,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Türkiye,TR,Gemlik,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Türkiye,TR,Aliaga,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+Türkiye,TR,Iskenderun,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+Türkiye,TR,Tekirdag,seaport,curated known commercial port; verify operational/vehicle handling before relying,7
+Uganda,UG,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Ukraine,UA,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+United Arab Emirates,AE,Jebel Ali,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+United Arab Emirates,AE,Khalifa,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+United Arab Emirates,AE,Khor Fakkan,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+United Arab Emirates,AE,Fujairah,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+United Arab Emirates,AE,Sharjah,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+United Kingdom,GB,Felixstowe,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+United Kingdom,GB,Southampton,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+United Kingdom,GB,London Gateway,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+United Kingdom,GB,Liverpool,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+United Kingdom,GB,Immingham,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+United Kingdom,GB,Dover,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+United Kingdom,GB,Tilbury,seaport,curated known commercial port; verify operational/vehicle handling before relying,7
+United States,US,Los Angeles,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+United States,US,Long Beach,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+United States,US,New York/New Jersey,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+United States,US,Savannah,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+United States,US,Houston,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+United States,US,Seattle,seaport,curated known commercial port; verify operational/vehicle handling before relying,6
+United States,US,Tacoma,seaport,curated known commercial port; verify operational/vehicle handling before relying,7
+United States,US,Oakland,seaport,curated known commercial port; verify operational/vehicle handling before relying,8
+United States,US,Charleston,seaport,curated known commercial port; verify operational/vehicle handling before relying,9
+United States,US,Norfolk,seaport,curated known commercial port; verify operational/vehicle handling before relying,10
+United States,US,Miami,seaport,curated known commercial port; verify operational/vehicle handling before relying,11
+United States,US,Baltimore,seaport,curated known commercial port; verify operational/vehicle handling before relying,12
+United States,US,Jacksonville,seaport,curated known commercial port; verify operational/vehicle handling before relying,13
+United States Minor Outlying Islands,UM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Uruguay,UY,Montevideo,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Uruguay,UY,Nueva Palmira,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Uzbekistan,UZ,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Vanuatu,VU,Port Vila,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Vanuatu,VU,Santo,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Venezuela,VE,Puerto Cabello,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Venezuela,VE,La Guaira,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Venezuela,VE,Maracaibo,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Venezuela,VE,Guanta,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Vietnam,VN,Hai Phong,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Vietnam,VN,Cai Mep-Thi Vai,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Vietnam,VN,Cat Lai,seaport,curated known commercial port; verify operational/vehicle handling before relying,3
+Vietnam,VN,Da Nang,seaport,curated known commercial port; verify operational/vehicle handling before relying,4
+Vietnam,VN,Quy Nhon,seaport,curated known commercial port; verify operational/vehicle handling before relying,5
+"Virgin Islands, British",VG,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+"Virgin Islands, U.S.",VI,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Wallis and Futuna,WF,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Western Sahara,EH,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Yemen,YE,Aden,seaport,curated known commercial port; verify operational/vehicle handling before relying,1
+Yemen,YE,Hodeidah,seaport,curated known commercial port; verify operational/vehicle handling before relying,2
+Zambia,ZM,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Zimbabwe,ZW,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0
+Åland Islands,AX,,,No port entered in this curated list; confirm against official national/UNLOCODE data. Includes landlocked countries.,0

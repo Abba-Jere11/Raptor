@@ -1,3 +1,4 @@
+import { loadVehicleCoverBuffer } from "@/lib/media/cover";
 import { quoteTotals } from "@/lib/quotes";
 import { ISSUED_BUCKET } from "@/lib/quote-document";
 import type { createClient } from "@/lib/supabase/server";
@@ -8,6 +9,7 @@ import type {
   InvoiceLine,
   InvoiceLocalCharge,
   Order,
+  Payment,
   Receipt,
   SiteSettings,
   Vehicle,
@@ -27,7 +29,7 @@ export function issuedReceiptPath(receiptId: string, number: string) {
 
 export type WireSettings = Pick<
   SiteSettings,
-  "legal_name" | "licence" | "city" | "bank_name" | "account_name" | "account_number" | "routing" | "swift" | "bank_address" | "wire_notes"
+  "legal_name" | "licence" | "city" | "bank_name" | "account_name" | "account_number" | "routing" | "swift" | "bank_address" | "wire_notes" | "zelle_email" | "business_address" | "correspondence_address"
 >;
 
 export type InvoiceDocument = {
@@ -40,15 +42,18 @@ export type InvoiceDocument = {
   destination: Destination | null;
   settings: WireSettings;
   totals: { subtotalCents: number; discountCents: number; totalCents: number; localEstimateCents: number };
+  vehicleImage?: Buffer | null;
 };
 
 export type ReceiptDocument = {
   order: Order;
   invoice: Invoice | null;
   receipt: Receipt;
+  payment: Payment | null;
   customer: Customer;
   vehicle: Vehicle;
   settings: WireSettings;
+  vehicleImage?: Buffer | null;
 };
 
 export async function loadInvoiceDocument(supabase: Client, invoiceId: string): Promise<InvoiceDocument | null> {
@@ -65,6 +70,7 @@ export async function loadInvoiceDocument(supabase: Client, invoiceId: string): 
     supabase.from("site_settings").select("*").eq("singleton", true).maybeSingle(),
   ]);
   if (!customer || !vehicle) return null;
+  const vehicleImage = await loadVehicleCoverBuffer(vehicle.id);
   return {
     order,
     invoice,
@@ -84,8 +90,12 @@ export async function loadInvoiceDocument(supabase: Client, invoiceId: string): 
       swift: settings?.swift ?? null,
       bank_address: settings?.bank_address ?? null,
       wire_notes: settings?.wire_notes ?? null,
+      zelle_email: settings?.zelle_email ?? null,
+      business_address: settings?.business_address ?? null,
+      correspondence_address: settings?.correspondence_address ?? null,
     },
     totals: quoteTotals(lines ?? [], local ?? []),
+    vehicleImage,
   };
 }
 
@@ -94,17 +104,20 @@ export async function loadReceiptDocument(supabase: Client, receiptId: string): 
   if (!receipt) return null;
   const { data: order } = await supabase.from("orders").select("*").eq("id", receipt.order_id).maybeSingle();
   if (!order) return null;
-  const [{ data: invoice }, { data: customer }, { data: vehicle }, { data: settings }] = await Promise.all([
+  const [{ data: invoice }, { data: customer }, { data: vehicle }, { data: payment }, { data: settings }] = await Promise.all([
     supabase.from("invoices").select("*").eq("order_id", order.id).eq("status", "sent").order("sent_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("customers").select("*").eq("id", order.customer_id).maybeSingle(),
     supabase.from("vehicles").select("*").eq("id", order.vehicle_id).maybeSingle(),
+    supabase.from("payments").select("*").eq("id", receipt.payment_id).maybeSingle(),
     supabase.from("site_settings").select("*").eq("singleton", true).maybeSingle(),
   ]);
   if (!customer || !vehicle) return null;
+  const vehicleImage = await loadVehicleCoverBuffer(vehicle.id);
   return {
     order,
     invoice: invoice ?? null,
     receipt,
+    payment: payment ?? null,
     customer,
     vehicle,
     settings: {
@@ -117,7 +130,9 @@ export async function loadReceiptDocument(supabase: Client, receiptId: string): 
       routing: settings?.routing ?? null,
       swift: settings?.swift ?? null,
       bank_address: settings?.bank_address ?? null,
-      wire_notes: settings?.wire_notes ?? null,
-    },
+      wire_notes: settings?.wire_notes ?? null,      zelle_email: settings?.zelle_email ?? null,
+      business_address: settings?.business_address ?? null,
+      correspondence_address: settings?.correspondence_address ?? null,    },
+    vehicleImage,
   };
 }

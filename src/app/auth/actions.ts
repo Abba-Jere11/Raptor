@@ -1,12 +1,12 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NEUTRAL_AUTH_ERROR } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { homeForRole, routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import type { StaffRole } from "@/lib/db/types";
+import { isEmailAddress } from "@/lib/validation";
 
 export type AuthState = { error?: string; qr?: string; factorId?: string; enrolled?: boolean };
 
@@ -36,20 +36,46 @@ export async function signOutAction() {
   redirect(routes.signIn);
 }
 
+function recoveryRedirectTo() {
+  const base = env.siteUrl.replace(/\/$/, "");
+  return `${base}/auth/callback?next=${encodeURIComponent(routes.reset)}`;
+}
+
 export async function requestResetAction(_prev: AuthState, form: FormData): Promise<AuthState> {
-  const email = String(form.get("email") ?? "");
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!isEmailAddress(email)) return { error: "Enter the work email for the account." };
   const supabase = await createClient();
-  const origin = (await headers()).get("origin") ?? env.siteUrl;
-  await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback?next=${routes.reset}` });
-  return { error: undefined, enrolled: true };
+  // Always use the configured public site URL so recovery links match production Redirect URLs.
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: recoveryRedirectTo() });
+  if (error) {
+    if (/fetch failed|network|timeout|ECONNREFUSED|Failed to fetch/i.test(error.message)) {
+      return { error: "Could not reach the sign-in service. Try again in a moment." };
+    }
+    // Do not reveal whether the address exists.
+  }
+  return { enrolled: true };
 }
 
 export async function updatePasswordAction(_prev: AuthState, form: FormData): Promise<AuthState> {
   const password = String(form.get("password") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  if (password.length < 10) return { error: "Use at least 10 characters." };
+  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    return { error: "Use mixed case, a number and a symbol." };
+  }
+  if (password !== confirm) return { error: "The two passwords do not match." };
+
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "This reset link is no longer valid. Request a new password reset email." };
+  }
+
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: "The password could not be updated. Try a longer one with mixed characters." };
-  redirect(routes.twoStep);
+  redirect(`${routes.twoStep}?reset=1`);
 }
 
 export async function beginTwoStep(): Promise<AuthState> {

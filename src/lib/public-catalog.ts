@@ -2,14 +2,11 @@ import type { PublicDestination, PublicDestinationRate, PublicMedia, PublicVehic
 import { dollarsToCents, searchTerms, type InventoryFilters } from "@/lib/inventory";
 import { createClient } from "@/lib/supabase/server";
 
-export type CatalogVehicle = PublicVehicle & { coverId: string | null };
+export type CatalogVehicle = Omit<PublicVehicle, "vin"> & { coverId: string | null };
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-function applyFilters<Q extends { eq: Function; gte: Function; lte: Function; or: Function; order: Function; limit: Function }>(
-  query: Q,
-  filters: InventoryFilters,
-) {
+function applyFilters<Q>(query: Q, filters: InventoryFilters) {
   let next = query as Q & {
     eq: (column: string, value: string | number | boolean) => Q;
     gte: (column: string, value: number) => Q;
@@ -50,7 +47,10 @@ function applyFilters<Q extends { eq: Function; gte: Function; lte: Function; or
   if (filters.sort === "price-asc") next = next.order("price_cents", { ascending: true }) as typeof next;
   else if (filters.sort === "price-desc") next = next.order("price_cents", { ascending: false }) as typeof next;
   else if (filters.sort === "mileage") next = next.order("mileage", { ascending: true }) as typeof next;
-  else if (filters.sort === "year") next = next.order("year", { ascending: false }).order("created_at", { ascending: false }) as typeof next;
+  else if (filters.sort === "year") {
+    next = next.order("year", { ascending: false }) as typeof next;
+    next = next.order("created_at", { ascending: false }) as typeof next;
+  }
   else next = next.order("created_at", { ascending: false }) as typeof next;
   next = next.order("id", { ascending: true }) as typeof next;
   return next.limit(filters.limit);
@@ -71,7 +71,11 @@ export async function withCovers(supabase: Client, vehicles: PublicVehicle[]): P
       if (!covers.has(row.vehicle_id)) covers.set(row.vehicle_id, row.id);
     }
   }
-  return vehicles.map((vehicle) => ({ ...vehicle, coverId: covers.get(vehicle.id) ?? null }));
+  return vehicles.map((vehicle) => {
+    const publicVehicle = { ...vehicle };
+    Reflect.deleteProperty(publicVehicle, "vin");
+    return { ...publicVehicle, coverId: covers.get(vehicle.id) ?? null };
+  });
 }
 
 export async function loadInventory(filters: InventoryFilters) {
@@ -100,11 +104,18 @@ export async function loadSaved(ids: string[], filters: InventoryFilters) {
 
 export async function loadFilterOptions() {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("public_vehicles")
-    .select("make, model, body, fuel, transmission, drivetrain, exterior, title_status, location");
-  if (error) throw new Error(error.message);
-  const rows = data ?? [];
+  const rows: Pick<PublicVehicle, "make" | "model" | "body" | "fuel" | "transmission" | "drivetrain" | "exterior" | "title_status" | "location">[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("public_vehicles")
+      .select("make, model, body, fuel, transmission, drivetrain, exterior, title_status, location")
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...data);
+    if (data.length < pageSize) break;
+  }
   const uniq = (values: Array<string | null>) => [...new Set(values.filter((value): value is string => Boolean(value)))].sort();
   return {
     makes: uniq(rows.map((row) => row.make)),
@@ -120,7 +131,7 @@ export async function loadFilterOptions() {
 }
 
 export type VehiclePage = {
-  vehicle: PublicVehicle;
+  vehicle: Omit<PublicVehicle, "vin">;
   photos: PublicMedia[];
   frames: PublicMedia[];
   videoUrl: string | null;
@@ -144,7 +155,13 @@ export async function loadPublicDestinationRates(): Promise<PublicDestinationRat
 
 export async function loadVehiclePage(slug: string): Promise<VehiclePage | null> {
   const supabase = await createClient();
-  const { data: vehicle, error } = await supabase.from("public_vehicles").select("*").eq("slug", slug).maybeSingle();
+  const { data: vehicle, error } = await supabase
+    .from("public_vehicles")
+    .select(
+      "id, slug, stock_number, year, make, model, trim, body, fuel, transmission, drivetrain, engine, power, exterior, interior, mileage, title_status, location, price_cents, currency, export_ready, status, created_at, approved_at, description, features",
+    )
+    .eq("slug", slug)
+    .maybeSingle();
   if (error) throw new Error(error.message);
   if (!vehicle) return null;
 
@@ -152,6 +169,7 @@ export async function loadVehiclePage(slug: string): Promise<VehiclePage | null>
     .from("public_vehicle_media")
     .select("*")
     .eq("vehicle_id", vehicle.id)
+    .order("is_cover", { ascending: false })
     .order("sort_order", { ascending: true })
     .order("frame_index", { ascending: true });
   if (mediaError) throw new Error(mediaError.message);

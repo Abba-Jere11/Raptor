@@ -18,6 +18,7 @@ import {
   type ActionState,
 } from "@/lib/content-actions";
 import type { DealerPlatform, DeliveryEntry, Faq, Guide, SitePage, SiteSettings } from "@/lib/db/types";
+import { RAG_COMPANY } from "@/lib/company";
 
 const control = "w-full rounded-panel border border-silver bg-white px-3 py-2 text-charcoal";
 
@@ -32,7 +33,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
     <form action={action} className="grid gap-3 md:grid-cols-2">
       <label className="text-sm font-semibold">
         Legal name
-        <input name="legal_name" defaultValue={settings.legal_name ?? ""} className={control} />
+        <input name="legal_name" defaultValue={settings.legal_name ?? RAG_COMPANY.legalName} className={control} />
       </label>
       <label className="text-sm font-semibold">
         Licence
@@ -49,6 +50,14 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
       <label className="text-sm font-semibold md:col-span-2">
         WhatsApp number
         <input name="whatsapp_e164" defaultValue={settings.whatsapp_e164 ?? ""} className={control} />
+      </label>
+      <label className="text-sm font-semibold md:col-span-2">
+        Business address
+        <textarea name="business_address" defaultValue={settings.business_address ?? RAG_COMPANY.businessAddress} rows={2} className={control} />
+      </label>
+      <label className="text-sm font-semibold md:col-span-2">
+        Correspondence address
+        <textarea name="correspondence_address" defaultValue={settings.correspondence_address ?? RAG_COMPANY.correspondenceAddress} rows={2} className={control} />
       </label>
       <div className="md:col-span-2 flex items-center gap-3">
         <button disabled={pending} className="h-10 rounded-full bg-charcoal px-4 text-sm font-semibold text-white">
@@ -70,31 +79,35 @@ export function WireSettingsForm({ settings }: { settings: SiteSettings }) {
     <form action={action} className="grid gap-3 md:grid-cols-2">
       <label className="text-sm font-semibold">
         Bank name
-        <input name="bank_name" defaultValue={settings.bank_name ?? ""} className={control} />
+        <input name="bank_name" defaultValue={settings.bank_name ?? RAG_COMPANY.bank.name} className={control} />
       </label>
       <label className="text-sm font-semibold">
         Account name
-        <input name="account_name" defaultValue={settings.account_name ?? ""} className={control} />
+        <input name="account_name" defaultValue={settings.account_name ?? RAG_COMPANY.bank.accountName} className={control} />
       </label>
       <label className="text-sm font-semibold">
         Account number
-        <input name="account_number" defaultValue={settings.account_number ?? ""} className={control} autoComplete="off" />
+        <input name="account_number" defaultValue={settings.account_number ?? RAG_COMPANY.bank.accountNumber} className={control} autoComplete="off" />
       </label>
       <label className="text-sm font-semibold">
         Routing
-        <input name="routing" defaultValue={settings.routing ?? ""} className={control} />
+        <input name="routing" defaultValue={settings.routing ?? RAG_COMPANY.bank.routingNumber} className={control} />
       </label>
       <label className="text-sm font-semibold">
         SWIFT
-        <input name="swift" defaultValue={settings.swift ?? ""} className={control} />
+        <input name="swift" defaultValue={settings.swift ?? RAG_COMPANY.bank.swiftCode} className={control} />
       </label>
       <label className="text-sm font-semibold">
         Default deposit (USD)
         <input name="default_deposit" defaultValue={deposit} inputMode="decimal" className={control} placeholder="0 = pay in full" />
       </label>
       <label className="text-sm font-semibold md:col-span-2">
+        Zelle email
+        <input name="zelle_email" type="email" defaultValue={settings.zelle_email ?? RAG_COMPANY.zelleEmail} className={control} />
+      </label>
+      <label className="text-sm font-semibold md:col-span-2">
         Bank address
-        <input name="bank_address" defaultValue={settings.bank_address ?? ""} className={control} />
+        <input name="bank_address" defaultValue={settings.bank_address ?? RAG_COMPANY.bank.address} className={control} />
       </label>
       <label className="text-sm font-semibold md:col-span-2">
         Wire notes

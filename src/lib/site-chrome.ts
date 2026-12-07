@@ -5,6 +5,13 @@ export type PublicChromeData = {
   footer: PublicNavItem[];
   whatsapp: string | null;
   legalName: string | null;
+  phoneDisplay: string;
+  phoneTel: string;
+  businessAddress: string;
+  email: string;
+  instagramUrl: string;
+  websiteUrl: string;
+  tagline: string;
 };
 
 export function whatsappHref(e164: string) {

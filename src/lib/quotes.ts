@@ -117,7 +117,8 @@ export function parseDollars(input: string): number | null {
   const clean = input.replace(/[$,\s]/g, "");
   if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
   const [whole, frac = ""] = clean.split(".");
-  return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+  const cents = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
 }
 
 export function vehicleTitle(v: Pick<Vehicle, "year" | "make" | "model" | "trim">): string {
@@ -137,4 +138,6 @@ export type QuoteDocument = {
   destination: Destination | null;
   settings: { legal_name: string | null; licence: string | null; city: string | null };
   totals: QuoteTotals;
+  /** Cover photo bytes for the PDF, when available. */
+  vehicleImage?: Buffer | null;
 };

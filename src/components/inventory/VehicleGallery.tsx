@@ -32,6 +32,31 @@ function useSwipe(onSwipe: (direction: 1 | -1) => void) {
   };
 }
 
+function useImageFailure(sourceId: string) {
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const failed = failedSource === sourceId;
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image) return;
+    const fail = () => {
+      image.style.display = "none";
+      setFailedSource(sourceId);
+    };
+    image.addEventListener("error", fail);
+    const frame = requestAnimationFrame(() => {
+      if (image.complete && image.naturalWidth === 0) fail();
+    });
+    return () => {
+      image.removeEventListener("error", fail);
+      cancelAnimationFrame(frame);
+    };
+  }, [sourceId]);
+
+  return { imageRef, failed };
+}
+
 export function VehicleGallery({
   title,
   make,
@@ -76,13 +101,20 @@ export function VehicleGallery({
           if (event.key === "ArrowLeft") step(-1);
         }}
       >
-        <div className="relative aspect-[3/2] touch-pan-y" {...(mode === "photos" ? swipe : {})}>
+        <div className="relative aspect-[4/3] touch-pan-y bg-platinum md:aspect-[3/2] lg:h-[min(56vh,30vw,640px)] lg:min-h-[300px] lg:aspect-auto" {...(mode === "photos" ? swipe : {})}>
           {mode === "360" && has360 ? (
             <Viewer360 frames={frames} />
           ) : mode === "video" && videoUrl ? (
             <VideoPane url={videoUrl} />
           ) : current ? (
-            <Photo key={current.id} photo={current} title={title} priority={index === 0} />
+            <button
+              type="button"
+              onClick={() => setFull(true)}
+              aria-label={`View ${title} photograph ${index + 1} full screen`}
+              className="absolute inset-0 h-full w-full cursor-zoom-in"
+            >
+              <Photo key={current.id} photo={current} priority={index === 0} />
+            </button>
           ) : (
             <VehiclePhoto mediaId={null} make={make} model={model} alt="" sizes="100vw" placeholderSize="lg" className="h-full w-full" />
           )}
@@ -92,10 +124,12 @@ export function VehicleGallery({
           <>
             <StageArrow direction={-1} onClick={() => step(-1)} />
             <StageArrow direction={1} onClick={() => step(1)} />
-            <p className="absolute bottom-4 left-4 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-charcoal tabular md:bottom-5 md:left-5">
-              {index + 1} / {count}
-            </p>
           </>
+        )}
+        {mode === "photos" && count > 0 && (
+          <p className="absolute left-4 top-4 rounded bg-charcoal/90 px-3 py-1.5 text-xs font-semibold text-white tabular md:left-5 md:top-5">
+            {index + 1} / {count}
+          </p>
         )}
         {mode === "photos" && current?.flaw && (
           <span className="absolute left-4 top-4 rounded-full bg-amber-bg px-3 py-1 text-xs font-semibold text-amber-text md:left-5 md:top-5">Flaw: {current.flaw}</span>
@@ -125,32 +159,18 @@ export function VehicleGallery({
 
       {count > 1 && (
         <ul className="mt-3 flex gap-2 overflow-x-auto px-5 pb-1 md:px-0" aria-label="Choose a photo">
-          {photos.map((photo, photoIndex) => {
-            const active = photoIndex === index && mode === "photos";
-            return (
-              <li key={photo.id} className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIndex(photoIndex);
-                    setMode("photos");
-                  }}
-                  aria-label={photo.flaw ? `Flaw: ${photo.flaw}. Photo ${photoIndex + 1}: ${photo.alt}` : `Photo ${photoIndex + 1}: ${photo.alt}`}
-                  aria-current={active ? "true" : undefined}
-                  className={cn(
-                    "relative block aspect-[3/2] w-20 overflow-hidden rounded-xl transition-opacity duration-150 md:w-24",
-                    active ? "ring-2 ring-charcoal ring-offset-2" : "opacity-70 hover:opacity-100",
-                  )}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={mediaFileUrl(photo.id, "thumb")} alt="" loading="lazy" className="h-full w-full object-cover" />
-                  {photo.flaw && (
-                    <span className="absolute bottom-1 left-1 rounded-full bg-amber-bg px-1.5 text-[0.6rem] font-bold text-amber-text">Flaw</span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
+          {photos.map((photo, photoIndex) => (
+            <Thumbnail
+              key={photo.id}
+              photo={photo}
+              index={photoIndex}
+              active={photoIndex === index && mode === "photos"}
+              onClick={() => {
+                setIndex(photoIndex);
+                setMode("photos");
+              }}
+            />
+          ))}
         </ul>
       )}
 
@@ -166,7 +186,7 @@ function StageArrow({ direction, onClick }: { direction: 1 | -1; onClick: () => 
       onClick={onClick}
       aria-label={direction === 1 ? "Next photo" : "Previous photo"}
       className={cn(
-        "absolute top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white text-charcoal opacity-0 shadow-soft transition-opacity duration-150 hover:bg-platinum focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 md:flex",
+        "absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-soft transition-opacity duration-150 hover:bg-white md:h-11 md:w-11 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100",
         direction === 1 ? "right-5" : "left-5",
       )}
     >
@@ -177,17 +197,54 @@ function StageArrow({ direction, onClick }: { direction: 1 | -1; onClick: () => 
   );
 }
 
-function Photo({ photo, title, priority, whole }: { photo: GalleryPhoto; title: string; priority?: boolean; whole?: boolean }) {
-  const alt = `${title}: ${photo.alt}${photo.flaw ? `. Flaw: ${photo.flaw}` : ""}`;
+function Photo({ photo, priority, whole }: { photo: GalleryPhoto; priority?: boolean; whole?: boolean }) {
+  const { imageRef, failed } = useImageFailure(photo.id);
+  const alt = photo.alt;
+  if (failed) {
+    return (
+      <div role="img" aria-label={`${alt}. Photograph unavailable`} className="flex h-full w-full items-center justify-center bg-platinum px-5 text-center text-sm text-slate">
+        Photograph temporarily unavailable
+      </div>
+    );
+  }
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={mediaFileUrl(photo.id, "gallery")}
+      srcSet={`${mediaFileUrl(photo.id, "thumb")} 480w, ${mediaFileUrl(photo.id, "gallery")} 1600w`}
+      sizes="(min-width: 1280px) 65vw, (min-width: 1024px) 62vw, 100vw"
+      ref={imageRef}
       alt={alt}
+      loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : "auto"}
       draggable={false}
       className={cn("fade-in h-full w-full select-none", whole ? "object-contain" : "object-cover")}
     />
+  );
+}
+
+function Thumbnail({ photo, index, active, onClick }: { photo: GalleryPhoto; index: number; active: boolean; onClick: () => void }) {
+  const { imageRef, failed } = useImageFailure(photo.id);
+  if (failed) return null;
+  return (
+    <li className="min-w-0 shrink-0 w-20 sm:w-24 lg:w-[calc((100%-2rem)/5)]">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={photo.flaw ? `Flaw: ${photo.flaw}. Photo ${index + 1}: ${photo.alt}` : `Photo ${index + 1}: ${photo.alt}`}
+        aria-current={active ? "true" : undefined}
+        className={cn(
+          "relative block aspect-[3/2] w-full overflow-hidden rounded-sm bg-platinum transition-opacity duration-150 lg:aspect-[2.2/1]",
+          active ? "ring-2 ring-crimson ring-offset-2" : "opacity-75 hover:opacity-100",
+        )}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={imageRef} src={mediaFileUrl(photo.id, "thumb")} alt="" loading="lazy" className="h-full w-full object-cover" />
+        {photo.flaw && (
+          <span className="absolute bottom-1 left-1 rounded bg-amber-bg px-1.5 text-[0.6rem] font-bold text-amber-text">Flaw</span>
+        )}
+      </button>
+    </li>
   );
 }
 
@@ -212,6 +269,7 @@ function Viewer360({ frames }: { frames: GalleryFrame[] }) {
   const drag = useRef<number | null>(null);
   const count = frames.length;
   const current = frames[frame] ?? frames[0];
+  const { imageRef, failed } = useImageFailure(current.id);
   return (
     <div
       className="relative h-full w-full cursor-grab touch-none select-none"
@@ -233,8 +291,14 @@ function Viewer360({ frames }: { frames: GalleryFrame[] }) {
         }
       }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={mediaFileUrl(current.id, "gallery")} alt={current.alt} className="pointer-events-none h-full w-full object-cover" />
+      {failed ? (
+        <div role="img" aria-label={`${current.alt}. Photograph unavailable`} className="flex h-full items-center justify-center bg-platinum px-5 text-center text-sm text-slate">
+          Photograph temporarily unavailable
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img ref={imageRef} src={mediaFileUrl(current.id, "gallery")} alt={current.alt} className="pointer-events-none h-full w-full object-cover" />
+      )}
       <div className="absolute inset-x-0 top-4 flex justify-center px-3">
         <label className="flex items-center gap-3 rounded-full bg-white/90 px-4 py-2 text-xs font-semibold shadow-soft">
           Rotate
@@ -288,7 +352,12 @@ function Lightbox({
   };
   const swipe = useSwipe(step);
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     ref.current?.showModal();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, []);
   useEffect(() => {
     onIndex(index);
@@ -299,8 +368,17 @@ function Lightbox({
       onClose={onClose}
       aria-label={`${title} gallery, full screen`}
       onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+          return;
+        }
         if (event.key === "ArrowRight") step(1);
         if (event.key === "ArrowLeft") step(-1);
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
       }}
       className="m-0 h-dvh max-h-none w-screen max-w-none bg-white p-0 backdrop:bg-charcoal/60"
     >
@@ -319,7 +397,7 @@ function Lightbox({
         </div>
         <div className="relative flex-1 overflow-auto touch-pan-y" {...swipe}>
           <div className={cn("relative h-full min-h-[60vh] w-full px-4 md:px-20", zoom && "origin-center scale-[2]")}>
-            <Photo key={photo.id} photo={photo} title={title} whole />
+            <Photo key={photo.id} photo={photo} whole />
           </div>
           {count > 1 && (
             <>

@@ -5,18 +5,20 @@ import type { ActionState } from "@/app/ceo/actions";
 import { requireStaff } from "@/lib/auth";
 import type { Json, OrderOverrideStep, OrderStatus, PaymentKind } from "@/lib/db/types";
 import { currentTemplate, sendTemplateEmail } from "@/lib/email/send";
+import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
+import { loadVehicleEmailImages } from "@/lib/media/cover";
 import { issuedInvoicePath, issuedReceiptPath, ISSUED_BUCKET, loadInvoiceDocument, loadReceiptDocument } from "@/lib/order-document";
-import { LATER_ORDER_STATUSES, OVERRIDE_STEP_LABEL, PAYMENT_KIND_LABEL, wireReady } from "@/lib/orders";
+import { LATER_ORDER_STATUSES, ORDER_STATUS_LABEL, OVERRIDE_STEP_LABEL, PAYMENT_KIND_LABEL, wireReady } from "@/lib/orders";
 import { renderInvoicePdf } from "@/lib/pdf/InvoicePdf";
 import { renderReceiptPdf } from "@/lib/pdf/ReceiptPdf";
 import { destinationLabel, parseDollars, vehicleTitle } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { isValidIsoDate } from "@/lib/validation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function text(form: FormData, name: string) {
   return String(form.get(name) ?? "").trim();
@@ -39,7 +41,7 @@ export async function saveInvoice(orderId: string, invoiceId: string, _prev: Act
   const cents = parseDollars(text(form, "deposit") || "0");
   if (cents === null) return { error: "Enter the deposit in dollars, or 0 to pay in full." };
   const due = text(form, "deposit_due");
-  if (cents > 0 && due && !DATE.test(due)) return { error: "Enter a deposit due date." };
+  if (cents > 0 && due && !isValidIsoDate(due)) return { error: "Enter a deposit due date." };
   const notes = text(form, "notes");
   if (notes.length > 1000) return { error: "Keep the note under 1,000 characters." };
   const supabase = await createClient();
@@ -88,23 +90,26 @@ async function deliverInvoice(invoiceId: string, staffId: string): Promise<Actio
   const schedule = doc.invoice.deposit_cents === 0
     ? `Pay in full: ${money(doc.invoice.total_cents)}.`
     : `Deposit due${doc.invoice.deposit_due ? ` ${formatDate(doc.invoice.deposit_due)}` : ""}: ${money(doc.invoice.deposit_cents)}. Balance after deposit: ${money(doc.invoice.total_cents - doc.invoice.deposit_cents)}.`;
+  const vehicleImages = await loadVehicleEmailImages(doc.vehicle.id, env.siteUrl);
   const result = await sendTemplateEmail({
     key: "invoice_sent",
     audience: "customer",
     to: doc.invoice.sent_to ?? doc.customer.email,
     values: {
       customer_name: doc.customer.name,
-      invoice_number: doc.invoice.number,
-      vehicle_title: vehicleTitle(doc.vehicle),
-      destination: destinationLabel(doc.destination),
+      invoice_number: doc.invoice.number ?? "",
       invoice_total: money(doc.invoice.total_cents),
-      payment_ref: doc.invoice.payment_ref ?? "",
-      deposit_line: schedule,
+      amount_due: money(doc.invoice.total_cents),
+      invoice_due_date: doc.invoice.deposit_due ? formatDate(doc.invoice.deposit_due) : "",
+      vehicle_title: vehicleTitle(doc.vehicle),
+      vehicle_image_url: vehicleImages.primary?.url ?? null,
     },
+    vehicleGalleryImages: vehicleImages.additional,
     attachments: [{ filename: `${doc.invoice.number}.pdf`, content: pdf, contentType: "application/pdf" }],
     quoteId: doc.order.quote_id,
     orderId: doc.order.id,
     sentBy: staffId,
+    communicationKey: `template:invoice_sent:${doc.invoice.id}`,
   });
   if (result.status !== "sent") return { error: `Invoice ${doc.invoice.number} is issued, but the email did not go: ${result.error}. Use Retry email.` };
   return { ok: `Invoice ${doc.invoice.number} sent to ${doc.invoice.sent_to ?? doc.customer.email}.` };
@@ -162,37 +167,51 @@ async function deliverReceipt(receiptId: string, staffId: string): Promise<Actio
     if (error) return { error: error.message };
   }
   const key = doc.receipt.paid_in_full ? "paid_in_full" : "payment_received";
+  const vehicleImages = await loadVehicleEmailImages(doc.vehicle.id, env.siteUrl);
   const result = await sendTemplateEmail({
     key,
     audience: "customer",
     to: doc.receipt.issued_to ?? doc.customer.email,
-    values: {
-      customer_name: doc.customer.name,
-      receipt_number: doc.receipt.number,
-      order_reference: doc.order.reference ?? "",
-      payment_ref: doc.order.payment_ref ?? "",
-      amount: money(doc.receipt.amount_cents),
-      paid_to_date: money(doc.receipt.paid_to_date_cents),
-      balance: money(doc.receipt.balance_cents),
-      vehicle_title: vehicleTitle(doc.vehicle),
-    },
+    values: key === "paid_in_full"
+      ? {
+          customer_name: doc.customer.name,
+          invoice_number: doc.invoice?.number ?? "",
+          invoice_total: doc.invoice ? money(doc.invoice.total_cents) : "",
+          amount_paid: money(doc.receipt.paid_to_date_cents),
+          paid_date: formatDate(doc.receipt.issued_at),
+          vehicle_title: vehicleTitle(doc.vehicle),
+          vehicle_image_url: vehicleImages.primary?.url ?? null,
+        }
+      : {
+          customer_name: doc.customer.name,
+          payment_reference: doc.payment?.bank_reference ?? doc.receipt.number ?? "",
+          payment_amount: money(doc.receipt.amount_cents),
+          payment_date: doc.payment ? formatDate(doc.payment.received_on) : formatDate(doc.receipt.issued_at),
+          payment_method: "Bank transfer",
+          invoice_number: doc.invoice?.number ?? "",
+          remaining_balance: money(doc.receipt.balance_cents),
+          vehicle_title: vehicleTitle(doc.vehicle),
+          vehicle_image_url: vehicleImages.primary?.url ?? null,
+        },
+    vehicleGalleryImages: vehicleImages.additional,
     attachments: [{ filename: `${doc.receipt.number}.pdf`, content: pdf, contentType: "application/pdf" }],
     quoteId: doc.order.quote_id,
     orderId: doc.order.id,
     sentBy: staffId,
+    communicationKey: `template:${key}:${doc.receipt.id}`,
   });
   if (result.status !== "sent") {
-    return { error: `Receipt ${doc.receipt.number} is issued, but the email did not go: ${result.error}. Use Retry email.` };
+    return { error: `Receipt ${doc.receipt.number} is issued, but the email did not go: ${result.error}. Use the send action to retry.` };
   }
   return { ok: `Receipt ${doc.receipt.number} issued.` };
 }
 
 export async function recordPayment(orderId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
-  const { staff } = await requireStaff(["ceo", "finance"]);
+  await requireStaff(["ceo", "finance"]);
   const cents = parseDollars(text(form, "amount"));
   if (cents === null || cents <= 0) return { error: "Enter the amount received in dollars." };
   const receivedOn = text(form, "received_on");
-  if (!DATE.test(receivedOn)) return { error: "Enter the date the money arrived." };
+  if (!isValidIsoDate(receivedOn)) return { error: "Enter the date the money arrived." };
   const kind = text(form, "kind") as PaymentKind;
   if (!(kind in PAYMENT_KIND_LABEL) || kind === "refund" || kind === "write_off") return { error: "Choose what this payment applies to." };
   const bank = text(form, "bank_reference");
@@ -210,10 +229,8 @@ export async function recordPayment(orderId: string, _prev: ActionState, form: F
     p_funds_cleared_in_bank: true,
   });
   if (error || !data) return { error: error?.message ?? "The payment could not be recorded." };
-  const mailed = await deliverReceipt(data.id, staff.id);
   refresh(orderId);
-  if (mailed.error) return { ok: `Payment recorded. ${mailed.error}` };
-  return { ok: mailed.ok ?? "Payment recorded." };
+  return { ok: "Payment recorded. Review the receipt email preview before sending." };
 }
 
 export async function retryReceiptEmail(orderId: string, receiptId: string): Promise<ActionState> {
@@ -221,6 +238,50 @@ export async function retryReceiptEmail(orderId: string, receiptId: string): Pro
   const result = await deliverReceipt(receiptId, staff.id);
   refresh(orderId);
   return result;
+}
+
+export async function sendOrderConfirmation(orderId: string): Promise<ActionState> {
+  const { staff } = await requireStaff(["ceo"]);
+  const supabase = await createClient();
+  const { data: order } = await supabase
+    .from("orders")
+    .select("id, reference, quote_id, customer_id, vehicle_id, status")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!order || order.status === "cancelled") return { error: "The active order could not be found." };
+  const [{ data: quote }, { data: customer }, { data: vehicle }, template] = await Promise.all([
+    supabase.from("quotes").select("number").eq("id", order.quote_id).maybeSingle(),
+    supabase.from("customers").select("name,email").eq("id", order.customer_id).maybeSingle(),
+    supabase.from("vehicles").select("id,stock_number,slug,year,make,model,trim,status,price_cents,currency").eq("id", order.vehicle_id).maybeSingle(),
+    currentTemplate("order_confirmation", "customer"),
+  ]);
+  if (!customer || !vehicle) return { error: "The customer or vehicle could not be loaded." };
+  if (!template) return { error: "The order confirmation wording is not approved yet. Approve it in Email templates before sending." };
+  const vehicleImages = await loadVehicleEmailImages(vehicle.id, env.siteUrl);
+  const result = await sendTemplateEmail({
+    key: "order_confirmation",
+    audience: "customer",
+    to: customer.email,
+    values: {
+      customer_name: customer.name,
+      order_reference: order.reference ?? "Raptors order",
+      quote_number: quote?.number ?? "Quotation",
+      vehicle_title: vehicleTitle(vehicle),
+      vehicle_reference: vehicle.stock_number,
+      vehicle_price: formatMoney({ cents: vehicle.price_cents, currency: vehicle.currency }),
+      vehicle_status: vehicle.status,
+      vehicle_url: `${env.siteUrl.replace(/\/$/, "")}${routes.vehicle(vehicle.slug)}`,
+      vehicle_image_url: vehicleImages.primary?.url ?? null,
+    },
+    vehicleGalleryImages: vehicleImages.additional,
+    quoteId: order.quote_id,
+    orderId: order.id,
+    sentBy: staff.id,
+    communicationKey: `template:order_confirmation:${order.id}`,
+  });
+  refresh(orderId);
+  if (result.status !== "sent") return { error: `The order confirmation was not sent: ${result.error ?? "Delivery failed"}.` };
+  return { ok: `Order confirmation sent to ${customer.email}.` };
 }
 
 export async function recordOverride(orderId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
@@ -301,5 +362,51 @@ export async function setOrderStatus(orderId: string, _prev: ActionState, form: 
   if (error) return { error: error.message };
   refresh(orderId);
   return { ok: "Order status updated." };
+}
+
+export async function sendOrderUpdate(orderId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
+  const { staff } = await requireStaff(["ceo", "sales"]);
+  const message = text(form, "message");
+  if (message.length < 8 || message.length > 2000) {
+    return { error: "Write an order update of 8 to 2,000 characters." };
+  }
+  const supabase = await createClient();
+  const [{ data: order }, template] = await Promise.all([
+    supabase.from("orders").select("id, reference, status, customer_id, vehicle_id").eq("id", orderId).maybeSingle(),
+    currentTemplate("order_status_update", "customer"),
+  ]);
+  if (!order) return { error: "The order could not be found." };
+  if (!template) {
+    return { error: "The order update email wording is not approved yet. Approve it in Email templates before sending." };
+  }
+  const [{ data: customer }, { data: vehicle }] = await Promise.all([
+    supabase.from("customers").select("name,email").eq("id", order.customer_id).maybeSingle(),
+    supabase.from("vehicles").select("id,stock_number,slug,year,make,model,trim,status").eq("id", order.vehicle_id).maybeSingle(),
+  ]);
+  if (!customer || !vehicle) return { error: "The customer or vehicle could not be loaded." };
+  const vehicleImages = await loadVehicleEmailImages(vehicle.id, env.siteUrl);
+  const result = await sendTemplateEmail({
+    key: "order_status_update",
+    audience: "customer",
+    to: customer.email,
+    values: {
+      customer_name: customer.name,
+      order_reference: order.reference ?? "Raptors order",
+      order_status: ORDER_STATUS_LABEL[order.status],
+      update_message: message,
+      vehicle_title: vehicleTitle(vehicle),
+      vehicle_reference: vehicle.stock_number,
+      vehicle_status: vehicle.status,
+      vehicle_url: `${env.siteUrl.replace(/\/$/, "")}${routes.vehicle(vehicle.slug)}`,
+      vehicle_image_url: vehicleImages.primary?.url ?? null,
+    },
+    vehicleGalleryImages: vehicleImages.additional,
+    orderId,
+    sentBy: staff.id,
+    communicationKey: `template:order_status_update:${orderId}:${Date.now()}`,
+  });
+  refresh(orderId);
+  if (result.status !== "sent") return { error: `The order update was not sent: ${result.error ?? "Delivery failed"}.` };
+  return { ok: "Order update sent and recorded." };
 }
 

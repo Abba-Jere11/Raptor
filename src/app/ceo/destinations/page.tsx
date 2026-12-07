@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { CeoShell } from "@/components/portal/CeoShell";
 import { AddDestinationForm, DestinationRow } from "@/components/portal/DestinationForms";
 import { requireStaff } from "@/lib/auth";
+import { loadActiveReferences } from "@/lib/reference-queries";
 import { DESTINATION_STATUS_LABEL } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
@@ -15,6 +16,7 @@ export default async function CeoDestinationsPage() {
   const supabase = await createClient();
   const { data: destinations } = await supabase.from("destinations").select("*").order("country").order("port");
   const isCeo = staff.role === "ceo";
+  const references = isCeo ? await loadActiveReferences(["country", "port"]) : [];
   const rows = destinations ?? [];
 
   return (
@@ -36,7 +38,7 @@ export default async function CeoDestinationsPage() {
           <div className="border-t border-charcoal">
             {rows.map((d) =>
               isCeo ? (
-                <DestinationRow key={`${d.id}-${d.updated_at}`} destination={d} canSetStatus ratesHref={routes.ceo.destination(d.id)} />
+                <DestinationRow key={`${d.id}-${d.updated_at}`} destination={d} canSetStatus ratesHref={routes.ceo.destination(d.id)} references={references} />
               ) : (
                 <div key={d.id} className="grid gap-2 border-b border-platinum py-3 text-sm md:grid-cols-[1fr_1fr_1.4fr_190px_auto]">
                   <span>{d.country}</span>
@@ -55,7 +57,7 @@ export default async function CeoDestinationsPage() {
         {isCeo && (
           <Card className="p-6">
             <h2 className="mb-4 font-display text-base font-semibold">Add a destination</h2>
-            <AddDestinationForm canSetStatus />
+            <AddDestinationForm canSetStatus references={references} />
           </Card>
         )}
       </div>

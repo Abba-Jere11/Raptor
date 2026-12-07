@@ -194,7 +194,7 @@ export function InventoryView() {
           <h2 className="text-xl font-semibold">No vehicles match these filters</h2>
           <p className="mt-2 text-slate">Clear a filter, or tell us what you want and we will find it.</p>
           <div className="mt-6 flex justify-center">
-            <PillButton href="/prototype/site/request-a-vehicle" variant="primary">
+            <PillButton href="/#enquiry" variant="primary">
               Request a vehicle
             </PillButton>
           </div>

@@ -77,15 +77,23 @@ export function PrepareQuoteForm({
   id,
   destinations,
   initialDestination,
+  vehicles,
 }: {
   id: string;
   destinations: Destination[];
   initialDestination: string | null;
+  vehicles?: { id: string; label: string }[];
 }) {
   const [state, action, pending] = useActionState(prepareQuote.bind(null, id), {});
   return (
     <form action={action} className="grid gap-4">
-      <Field label="Ship to" hint="You can change this in the quotation.">
+      {vehicles && <Field label="Available vehicle" hint="Select the vehicle to quote for this sourcing enquiry.">
+        {(fid) => <Select id={fid} name="vehicle_id" required defaultValue="">
+          <option value="">Choose a vehicle</option>
+          {vehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>)}
+        </Select>}
+      </Field>}
+      <Field label="Ship to" hint="You can change this in the quotation. An existing quotation opens instead of creating a duplicate.">
         {(fid) => (
           <Select id={fid} name="destination_id" defaultValue={initialDestination ?? ""}>
             <option value="">Decide later</option>

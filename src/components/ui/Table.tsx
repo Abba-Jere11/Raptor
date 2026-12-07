@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 
 export type Column<T> = {
@@ -13,12 +14,14 @@ export function DataTable<T>({
   rows,
   caption,
   rowKey,
+  getRowHref,
   className,
 }: {
   columns: Column<T>[];
   rows: T[];
   caption: string;
   rowKey: (row: T) => string;
+  getRowHref?: (row: T) => string;
   className?: string;
 }) {
   return (
@@ -54,7 +57,11 @@ export function DataTable<T>({
                   key={c.key}
                   className={cn("px-4 py-3 align-middle", c.align === "right" && "text-right tabular", c.className)}
                 >
-                  {c.render(r)}
+                  {getRowHref ? (
+                    <Link href={getRowHref(r)} className="block">
+                      {c.render(r)}
+                    </Link>
+                  ) : c.render(r)}
                 </td>
               ))}
             </tr>

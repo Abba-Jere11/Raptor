@@ -82,6 +82,8 @@ export async function updateShipment(id: string, _prev: ActionState, form: FormD
   if (delayReason && typeof delayReason === "object") return delayReason;
   const cutoff = fromDatetimeLocal(String(form.get("vessel_cutoff_at") ?? ""));
   const delayed = String(form.get("delayed") ?? "") === "on";
+  if (form.get("vessel_cutoff_at") && !cutoff) return { error: "Enter a valid vessel cut-off date and time." };
+  if (delayed && !delayReason) return { error: "Enter a delay reason." };
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -129,18 +131,20 @@ export async function addShipmentUpdate(shipmentId: string, _prev: ActionState, 
   const stage = stageRaw && stageRaw in SHIPMENT_STAGE_LABEL ? (stageRaw as ShipmentStage) : null;
   const delayed = String(form.get("delayed") ?? "") === "on";
   const delayReason = String(form.get("delay_reason") ?? "").trim();
-  if (delayed && !delayReason) return { error: "Choose a delay reason." };
+  if (delayed && !delayReason) return { error: "Enter a delay reason." };
   if (delayReason.length > 200) return { error: "Keep the delay reason under 200 characters." };
   const newRange = String(form.get("new_arrival_range") ?? "").trim();
   if (newRange.length > 80) return { error: "Keep the arrival range under 80 characters." };
-  const occurred = fromDatetimeLocal(String(form.get("occurred_at") ?? "")) ?? new Date().toISOString();
+  const occurredRaw = String(form.get("occurred_at") ?? "").trim();
+  const occurred = fromDatetimeLocal(occurredRaw);
+  if (occurredRaw && !occurred) return { error: "Enter a valid update date and time." };
 
   const supabase = await createClient();
   const { error } = await supabase.from("shipment_updates").insert({
     shipment_id: shipmentId,
     stage,
     place: place || null,
-    occurred_at: occurred,
+    occurred_at: occurred ?? new Date().toISOString(),
     note,
     delayed,
     delay_reason: delayed ? delayReason : null,

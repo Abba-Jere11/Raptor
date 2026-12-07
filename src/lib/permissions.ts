@@ -31,7 +31,7 @@ export const STATUS_LABEL: Record<string, string> = {
   available: "Available",
   reserved: "Reserved",
   sold: "Sold",
-  withdrawn: "Withdrawn",
+  withdrawn: "Unlisted",
   pending: "Pending",
   consumed: "Consumed",
   revoked: "Revoked",

@@ -23,7 +23,6 @@ export const SCREEN_GROUPS: ScreenGroup[] = [
       { name: "Inventory · no results", href: `${routes.site.inventory}?q=lamborghini`, figure: "5", note: "Empty state", slug: "site-inventory-empty" },
       { name: "Vehicle page", href: routes.site.vehicle(vehicle.slug), figure: "6–7", slug: "site-vehicle" },
       { name: "Vehicle page · sold", href: routes.site.vehicle(sold.slug), figure: "6–7", note: "Sold state", slug: "site-vehicle-sold" },
-      { name: "Request a Vehicle", href: routes.site.request, figure: "8–9", slug: "site-request" },
       { name: "Request tracker", href: routes.site.requestPage("RQ-V-0112"), figure: "10", slug: "site-request-page" },
       { name: "We found your vehicle", href: `${routes.site.requestPage("RQ-V-0112")}?view=found`, figure: "10", slug: "site-request-found" },
       { name: "Guides hub and trust list", href: routes.site.guides, figure: "15", slug: "site-guides" },

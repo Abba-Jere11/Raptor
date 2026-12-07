@@ -18,12 +18,13 @@ import {
 } from "@/app/ceo/quotes/[id]/QuoteEditor";
 import { requireStaff } from "@/lib/auth";
 import { renderEmail } from "@/lib/email/render";
-import { currentTemplate } from "@/lib/email/send";
+import { currentTemplate, customerEmailFooter } from "@/lib/email/send";
 import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
 import { loadQuoteDocument } from "@/lib/quote-document";
 import { ACCEPTANCE_METHOD_LABEL, QUOTE_STATUS_LABEL, destinationLabel, vehicleTitle } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
+import { loadVehicleEmailImages } from "@/lib/media/cover";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "CEO · Quotation" };
@@ -42,18 +43,20 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const canWork = staff.role === "ceo" || staff.role === "sales";
   const draft = quote.status === "draft" || quote.status === "previewed";
   const editable = canWork && draft;
-  const [{ data: problemRows }, { data: destinations }, { data: emails }, template, { data: order }] = await Promise.all([
+  const [{ data: problemRows }, { data: destinations }, { data: emails }, template, { data: order }, emailFooter] = await Promise.all([
     draft ? supabase.rpc("quote_problems", { p_id: id }) : Promise.resolve({ data: [] as { reason: string }[] }),
     supabase.from("destinations").select("*").order("country").order("port"),
     canWork ? supabase.from("notification_log").select("*").eq("quote_id", id).order("at", { ascending: false }) : Promise.resolve({ data: [] }),
     canWork ? currentTemplate("quotation_sent", "customer") : Promise.resolve(null),
     supabase.from("orders").select("id, reference, status").eq("quote_id", id).maybeSingle(),
+    customerEmailFooter(),
   ]);
   const issues = (problemRows ?? []).map((row) => row.reason);
   const previewed = quote.status === "previewed" && quote.previewed_revision === quote.revision;
   const lastEmail = (emails ?? [])[0];
   const needsRetry = canWork && !draft && quote.status !== "superseded" && (!quote.pdf_path || !lastEmail || lastEmail.status !== "sent");
 
+  const vehicleImages = await loadVehicleEmailImages(vehicle.id, env.siteUrl);
   const email =
     template && previewed
       ? renderEmail(
@@ -62,11 +65,20 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
             customer_name: customer.name,
             quote_number: quote.number ?? "Q-number assigned on send",
             vehicle_title: vehicleTitle(vehicle),
+            vehicle_reference: vehicle.stock_number,
+            vehicle_price: money(vehicle.price_cents),
+            vehicle_status: vehicle.status,
+            vehicle_url: `${env.siteUrl.replace(/\/$/, "")}${routes.vehicle(vehicle.slug)}`,
+            vehicle_image_url: vehicleImages.primary?.url ?? null,
             destination: destinationLabel(destination),
             quote_total: money(totals.totalCents),
             valid_until: formatDate(quote.valid_until),
           },
-          { siteUrl: env.siteUrl, footer: "Footer with the legal name and licence is added when sent." },
+          {
+            siteUrl: env.siteUrl,
+            footer: emailFooter,
+            vehicleGalleryImages: vehicleImages.additional,
+          },
         )
       : null;
 
@@ -94,8 +106,8 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                 </Link>
               )}
               {quote.enquiry_id && (
-                <Link href={routes.ceo.enquiry(quote.enquiry_id)} className="text-sm underline underline-offset-4">
-                  Open the enquiry
+                <Link href={routes.ceo.enquiry(quote.enquiry_id)} className="rounded-full border border-silver px-3 py-1.5 text-sm font-semibold text-charcoal hover:border-charcoal">
+                  From enquiry · Open original
                 </Link>
               )}
             </p>

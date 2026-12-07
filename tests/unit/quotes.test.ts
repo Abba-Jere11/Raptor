@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { HONEYPOT_FIELD, STARTED_FIELD, botReason, parseEnquiry } from "@/lib/enquiries";
-import { escapeHtml, mergeText, renderEmail } from "@/lib/email/render";
+import { STARTED_FIELD, botReason, parseEnquiry } from "@/lib/enquiries";
+import { escapeHtml, MERGE_FIELDS, mergeText, renderEmail, renderManualEmail } from "@/lib/email/render";
 import { formatMoney } from "@/lib/format";
 import { renderQuotationPdf } from "@/lib/pdf/QuotationPdf";
 import type { QuoteDocument } from "@/lib/quotes";
 import { parseDollars, quoteTotals, responseTimer } from "@/lib/quotes";
+
+describe("Milestone 6 email fields", () => {
+  it("defines merge fields for order confirmation and progress updates", () => {
+    expect(MERGE_FIELDS.order_confirmation).toContain("order_reference");
+    expect(MERGE_FIELDS.order_confirmation).toContain("vehicle_title");
+    expect(MERGE_FIELDS.order_status_update).toContain("order_status");
+    expect(MERGE_FIELDS.order_status_update).toContain("update_message");
+  });
+});
 
 describe("quoteTotals", () => {
   it("adds payable lines, subtracts discounts, and leaves local charges out of the total", () => {
@@ -31,6 +40,8 @@ describe("money and document helpers", () => {
     expect(parseDollars("4200.50")).toBe(420_050);
     expect(parseDollars("$1,250.5")).toBe(125_050);
     expect(parseDollars("12.345")).toBeNull();
+    expect(parseDollars("90071992547409.92")).toBeNull();
+    expect(parseDollars("90071992547409.91")).toBe(9007199254740991);
     expect(parseDollars("-10")).toBeNull();
     expect(parseDollars("")).toBeNull();
   });
@@ -56,6 +67,48 @@ describe("email merge", () => {
     expect([...missing]).toEqual(["unknown"]);
   });
 
+  it("uses hosted logo and enquiry hero image URLs in the preview and outgoing HTML", () => {
+    const rendered = renderEmail(
+      { subject: "Enquiry", eyebrow: null, heading: "Received", body: "Hello.", button_label: null },
+      {},
+      { siteUrl: "https://raptors.example" },
+    );
+
+    expect(rendered.html).toContain('src="https://raptors.example/brand/lockup-light.png"');
+    expect(rendered.html).toContain('background="https://raptors.example/email/enquiry-hero.jpg"');
+    expect(rendered.html).toContain('src="https://raptors.example/brand/lockup-dark.png"');
+  });
+
+  it("includes wire and Zelle instructions only when payment details are provided", () => {
+    const rendered = renderEmail(
+      {
+        subject: "Invoice",
+        eyebrow: "Payment",
+        heading: "Payment instructions",
+        body: "Please make payment.",
+        button_label: null,
+      },
+      { customer_name: "Sam" },
+      {
+        siteUrl: "https://raptors.example",
+        paymentDetails: {
+          accountName: "Raptors Auto Group LLC",
+          bankName: "Bank of America, N.A.",
+          accountNumber: "138136976352",
+          routingNumber: "026009593",
+          swiftCode: "BOFAUS3N",
+          bankAddress: "222 Broadway, New York, NY 10038",
+          zelleEmail: "thedoubleraptor@gmail.com",
+          businessAddress: "3016 NE 140th St, Seattle, Washington 98125, USA",
+          correspondenceAddress: "101 Skyline Dr, Arlington, Wisconsin, USA",
+        },
+      },
+    );
+    expect(rendered.html).toContain("138136976352");
+    expect(rendered.html).toContain("026009593");
+    expect(rendered.html).toContain("thedoubleraptor@gmail.com");
+  });
+
   it("renders a branded email without executing the sample values as markup", () => {
     const rendered = renderEmail(
       {
@@ -72,18 +125,110 @@ describe("email merge", () => {
     expect(rendered.html).toContain("&lt;Sam&gt;");
     expect(rendered.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(rendered.html).not.toContain("<script>alert(1)</script>");
+    expect(rendered.html).toContain('src="http://localhost:3000/brand/lockup-light.png" alt="Raptors Auto Group"');
+    expect(rendered.html).toContain("max-width:640px");
+    expect(rendered.html).toContain("max-width:100%;height:auto");
     expect(rendered.text).toContain("Total $1.");
   });
 });
 
+describe("quotation email vehicle context", () => {
+  it("includes vehicle reference, price, status, image and listing URL when supplied", () => {
+    const rendered = renderEmail(
+      {
+        subject: "Quotation {{quote_number}}",
+        eyebrow: "Quotation",
+        heading: "Your quotation",
+        body: "The vehicle is {{vehicle_title}}.",
+        button_label: null,
+      },
+      {
+        quote_number: "Q-2026-0001",
+        vehicle_title: "2020 Sample Make Model",
+        vehicle_reference: "RA-0001",
+        vehicle_price: "$50,000",
+        vehicle_status: "Available",
+        vehicle_url: "https://raptors.example/inventory/sample",
+        vehicle_image_url: "https://raptors.example/api/media/media-1?variant=email",
+      },
+      {
+        siteUrl: "https://raptors.example",
+        footer: "Raptors Auto Group",
+        vehicleGalleryImages: [
+          { url: "https://raptors.example/api/media/media-2?variant=email", alt: "Side profile" },
+          { url: "https://raptors.example/api/media/media-3?variant=email", alt: "Interior" },
+          { url: "https://raptors.example/api/media/media-4?variant=email", alt: "Extra photo is omitted" },
+        ],
+      },
+    );
+
+    expect(rendered.html).toContain("RA-0001");
+    expect(rendered.html).toContain("$50,000 USD");
+    expect(rendered.html).toContain("Available");
+    expect(rendered.html).toContain("https://raptors.example/inventory/sample");
+    expect(rendered.html).toContain("https://raptors.example/api/media/media-1?variant=email");
+    expect(rendered.html).toContain("background-image:url('https://raptors.example/api/media/media-1?variant=email')");
+    expect(rendered.html).toContain('href="https://raptors.example/inventory/sample"');
+    expect(rendered.html).toContain('src="https://raptors.example/api/media/media-1?variant=email" alt="2020 Sample Make Model"');
+    expect(rendered.html).toContain('alt="Side profile"');
+    expect(rendered.html).toContain('alt="Interior"');
+    expect(rendered.html).not.toContain("Extra photo is omitted");
+  });
+
+  it("omits a broken-image element when no primary photo exists", () => {
+    const rendered = renderEmail(
+      { subject: "Update", eyebrow: null, heading: "Vehicle update", body: "Hello.", button_label: null },
+      { vehicle_title: "2020 Sample Make Model", vehicle_image_url: null },
+      { siteUrl: "https://raptors.example" },
+    );
+
+    expect(rendered.html).not.toContain('src="https://raptors.example/api/media/');
+    expect(rendered.html).toContain("2020 Sample Make Model");
+  });
+});
+
+describe("manual email rendering", () => {
+  it("renders escaped personalised text and a real vehicle block", () => {
+    const rendered = renderManualEmail({
+      customerName: "<Sam>",
+      subject: "Vehicle <update>",
+      message: "First line\n\nSecond <line>",
+      siteUrl: "https://raptors.example",
+      vehicleTitle: "2020 Sample Model",
+      vehicleReference: "RA-0001",
+      vehiclePrice: "$50,000",
+      vehicleStatus: "Available",
+      vehicleImageUrl: "https://raptors.example/api/media/media-1?variant=email",
+      vehicleGalleryImages: [{ url: "https://raptors.example/api/media/media-2?variant=email", alt: "Interior" }],
+      vehicleUrl: "https://raptors.example/inventory/sample",
+    });
+
+    expect(rendered.subject).toBe("Vehicle <update>");
+    expect(rendered.html).toContain("&lt;Sam&gt;");
+    expect(rendered.html).not.toContain("<script>");
+    expect(rendered.html).toContain("RA-0001");
+    expect(rendered.html).toContain("https://raptors.example/api/media/media-1?variant=email");
+    expect(rendered.html).toContain('href="https://raptors.example/inventory/sample"');
+    expect(rendered.html).toContain('src="https://raptors.example/api/media/media-1?variant=email"');
+    expect(rendered.html).toContain('alt="Interior"');
+    expect(rendered.text).toContain("Second <line>");
+  });
+
+  it("omits the vehicle block when no vehicle is associated", () => {
+    const rendered = renderManualEmail({
+      customerName: "Sam",
+      subject: "General reply",
+      message: "Thank you for your message.",
+      siteUrl: "https://raptors.example",
+    });
+    expect(rendered.html).not.toContain("View vehicle");
+  });
+});
+
 describe("enquiry form guards", () => {
-  it("rejects honeypot, missing start and too-fast fills", () => {
+  it("rejects missing start and too-fast fills", () => {
     const now = 1_000_000;
     expect(botReason(new FormData(), now)).toBe("no-start");
-    const filled = new FormData();
-    filled.set(HONEYPOT_FIELD, "http://spam");
-    filled.set(STARTED_FIELD, String(now - 5_000));
-    expect(botReason(filled, now)).toBe("honeypot");
     const fast = new FormData();
     fast.set(STARTED_FIELD, String(now - 500));
     expect(botReason(fast, now)).toBe("too-fast");
@@ -107,6 +252,8 @@ describe("enquiry form guards", () => {
     enquiry.set("kind", "enquiry");
     enquiry.set("name", "Sam");
     enquiry.set("email", "sam@example.com");
+    expect(parseEnquiry(enquiry)).toMatchObject({ error: expect.stringMatching(/subject/i), field: "subject" });
+    enquiry.set("subject", "Sourcing a coupe");
     expect(parseEnquiry(enquiry)).toMatchObject({ error: expect.stringMatching(/how we can help/i), field: "message" });
   });
 });
@@ -169,6 +316,10 @@ describe("quotation PDF", () => {
         year: 2020,
         make: "Sample",
         model: "Model",
+        make_manual: false,
+        model_manual: false,
+        make_reference_id: null,
+        model_reference_id: null,
         trim: null,
         body: null,
         fuel: null,
@@ -201,6 +352,8 @@ describe("quotation PDF", () => {
         id: "d",
         country: "Ghana",
         port: "Tema",
+        country_manual: false,
+        port_manual: false,
         status: "open",
         notes: null,
         methods: null,

@@ -16,16 +16,56 @@ export function VehicleCard({
   sizes = GRID_SIZES,
   ratio = "aspect-[4/3]",
   size = "md",
+  showAvailable = false,
+  showViewAction = false,
+  inventory = false,
 }: {
   vehicle: CatalogVehicle;
   headingLevel?: 2 | 3;
   sizes?: string;
   ratio?: string;
   size?: "md" | "lg";
+  showAvailable?: boolean;
+  showViewAction?: boolean;
+  inventory?: boolean;
 }) {
   const title = vehicleTitle(vehicle);
   const sold = vehicle.status === "sold";
   const Heading = headingLevel === 3 ? "h3" : "h2";
+  if (inventory) {
+    return (
+      <article data-inventory-card className="group relative h-full overflow-hidden rounded-sm border border-platinum bg-white">
+        <Link href={routes.vehicle(vehicle.slug)} data-inventory-card-link className="block h-full focus-visible:outline-offset-[-3px]">
+          <div data-inventory-card-photo className="relative">
+            <VehiclePhoto
+              mediaId={vehicle.coverId}
+              make={vehicle.make}
+              model={vehicle.model}
+              alt={`${title}${vehicle.exterior ? `, ${vehicle.exterior}` : ""}`}
+              sizes={sizes}
+              zoom
+              className="aspect-[2/1] bg-platinum"
+            />
+            <div className="absolute left-2 top-2 flex gap-1">
+              {vehicle.status === "reserved" && <StatusChip status="Reserved" />}
+              {sold && <StatusChip status="Sold" />}
+              {vehicle.export_ready && !sold && <StatusChip status="Export-ready" />}
+            </div>
+          </div>
+          <div data-inventory-card-content className="p-3">
+            <Heading className="font-serif text-base font-semibold leading-snug tracking-tight">{title}</Heading>
+            <p className="mt-2 text-sm font-semibold tabular">
+              {sold ? "Sold" : <>{formatMoney({ cents: vehicle.price_cents, currency: vehicle.currency })} <span className="text-xs">{vehicle.currency}</span></>}
+              <span className="ml-2 border-l border-silver pl-2 text-xs font-normal text-slate">{formatMiles(vehicle.mileage)}</span>
+            </p>
+            {vehicle.location && <p className="mt-1 text-xs text-slate">{vehicle.location}</p>}
+            <p className="mt-3 text-sm font-semibold text-crimson underline-offset-4 group-hover:underline">View vehicle <span aria-hidden>→</span></p>
+          </div>
+        </Link>
+        <FavouriteButton id={vehicle.id} title={title} className="absolute right-2 top-2 z-10 h-9 w-9" />
+      </article>
+    );
+  }
   return (
     <article className="group relative">
       <Link href={routes.vehicle(vehicle.slug)} className="block rounded-panel focus-visible:outline-offset-4">
@@ -41,6 +81,7 @@ export function VehicleCard({
             className={cn("rounded-panel", ratio)}
           />
           <div className="absolute left-3 top-3 flex gap-1.5">
+            {showAvailable && vehicle.status === "available" && <StatusChip status="Available" />}
             {vehicle.status === "reserved" && <StatusChip status="Reserved" />}
             {sold && <StatusChip status="Sold" />}
             {vehicle.export_ready && !sold && <StatusChip status="Export-ready" />}
@@ -70,6 +111,7 @@ export function VehicleCard({
           {formatMiles(vehicle.mileage)}
           {vehicle.location ? ` · ${vehicle.location}` : ""}
         </p>
+        {showViewAction && <p className="mt-3 text-sm font-semibold text-crimson underline-offset-4 group-hover:underline">View vehicle</p>}
       </Link>
       <FavouriteButton id={vehicle.id} title={title} className="absolute right-3 top-3 z-10 h-9 w-9" />
     </article>

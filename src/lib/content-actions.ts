@@ -6,6 +6,7 @@ import type { ContentStatus } from "@/lib/db/types";
 import { parseDollars } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
+import { isEmailAddress, isValidIsoDate } from "@/lib/validation";
 
 export type ActionState = { error?: string; ok?: string };
 
@@ -32,7 +33,9 @@ export async function saveSettings(_prev: ActionState, form: FormData): Promise<
   const { staff } = await requireStaff(["ceo", "administrator"]);
   const yearRaw = String(form.get("year_started") ?? "").trim();
   const year = yearRaw ? Number(yearRaw) : null;
-  if (yearRaw && !Number.isInteger(year)) return { error: "Year started needs a whole year, or it can be left blank." };
+  if (yearRaw && (!Number.isInteger(year) || year === null || year < 1900 || year > 2100)) return { error: "Enter a year from 1900 to 2100, or leave it blank." };
+  const whatsapp = blank(form.get("whatsapp_e164"));
+  if (whatsapp && !/^\+[1-9][0-9]{7,14}$/.test(whatsapp)) return { error: "Enter WhatsApp in international format, starting with + and the country code." };
   const supabase = await createClient();
   const { error } = await supabase
     .from("site_settings")
@@ -41,7 +44,9 @@ export async function saveSettings(_prev: ActionState, form: FormData): Promise<
       licence: blank(form.get("licence")),
       city: blank(form.get("city")),
       year_started: year,
-      whatsapp_e164: blank(form.get("whatsapp_e164")),
+      whatsapp_e164: whatsapp,
+      business_address: blank(form.get("business_address")),
+      correspondence_address: blank(form.get("correspondence_address")),
       updated_by: staff.id,
     })
     .eq("singleton", true);
@@ -51,6 +56,8 @@ export async function saveSettings(_prev: ActionState, form: FormData): Promise<
 export async function saveWireSettings(_prev: ActionState, form: FormData): Promise<ActionState> {
   const { staff } = await requireStaff(["ceo"]);
   const depositRaw = String(form.get("default_deposit") ?? "").trim();
+  const zelleEmail = blank(form.get("zelle_email"));
+  if (zelleEmail && !isEmailAddress(zelleEmail)) return { error: "Enter a valid Zelle email address, or leave it blank." };
   let defaultDeposit: number | null = null;
   if (depositRaw) {
     const cents = parseDollars(depositRaw);
@@ -68,6 +75,7 @@ export async function saveWireSettings(_prev: ActionState, form: FormData): Prom
       swift: blank(form.get("swift")),
       bank_address: blank(form.get("bank_address")),
       wire_notes: blank(form.get("wire_notes")),
+      zelle_email: zelleEmail,
       default_deposit_cents: defaultDeposit,
       updated_by: staff.id,
     })
@@ -102,6 +110,10 @@ export async function createGuide(_prev: ActionState, form: FormData): Promise<A
   if (!SLUG.test(slug)) return { error: "The guide address uses lowercase words separated by hyphens." };
   if (!title) return { error: "A guide needs a title." };
   const minutesRaw = String(form.get("minutes") ?? "").trim();
+  const minutes = minutesRaw ? Number(minutesRaw) : null;
+  if (minutesRaw && (!Number.isInteger(minutes) || minutes === null || minutes < 1 || minutes > 60)) return { error: "Enter reading minutes from 1 to 60, or leave it blank." };
+  const confirmed = blank(form.get("confirmed_on"));
+  if (confirmed && !isValidIsoDate(confirmed)) return { error: "Enter a valid confirmation date." };
   const supabase = await createClient();
   const { error } = await supabase.from("guides").insert({
     slug,
@@ -109,8 +121,8 @@ export async function createGuide(_prev: ActionState, form: FormData): Promise<A
     excerpt: blank(form.get("excerpt")),
     body: String(form.get("body") ?? ""),
     topic: blank(form.get("topic")),
-    confirmed_on: blank(form.get("confirmed_on")),
-    minutes: minutesRaw ? Number(minutesRaw) : null,
+    confirmed_on: confirmed,
+    minutes,
     seo_title: blank(form.get("seo_title")),
     seo_description: blank(form.get("seo_description")),
     status: "draft",
@@ -126,6 +138,8 @@ export async function saveGuide(_prev: ActionState, form: FormData): Promise<Act
   const existing = await supabase.from("guides").select("status").eq("id", id).maybeSingle();
   if (existing.error || !existing.data) return { error: existing.error?.message ?? "Guide not found." };
   const minutesRaw = String(form.get("minutes") ?? "").trim();
+  const minutes = minutesRaw ? Number(minutesRaw) : null;
+  if (minutesRaw && (!Number.isInteger(minutes) || minutes === null || minutes < 1 || minutes > 60)) return { error: "Enter reading minutes from 1 to 60, or leave it blank." };
   const patch: {
     seo_title: string | null;
     seo_description: string | null;
@@ -140,7 +154,7 @@ export async function saveGuide(_prev: ActionState, form: FormData): Promise<Act
   } = {
     seo_title: blank(form.get("seo_title")),
     seo_description: blank(form.get("seo_description")),
-    minutes: minutesRaw ? Number(minutesRaw) : null,
+    minutes,
   };
   if (staff.role === "ceo" || existing.data.status === "draft") {
     const slug = String(form.get("slug") ?? "").trim().toLowerCase();
@@ -151,6 +165,7 @@ export async function saveGuide(_prev: ActionState, form: FormData): Promise<Act
     patch.body = String(form.get("body") ?? "");
     patch.topic = blank(form.get("topic"));
     patch.confirmed_on = blank(form.get("confirmed_on"));
+    if (patch.confirmed_on && !isValidIsoDate(patch.confirmed_on)) return { error: "Enter a valid confirmation date." };
   }
   if (staff.role === "ceo") patch.status = form.get("publish") === "on" ? "published" : "draft";
   const { error } = await supabase.from("guides").update(patch).eq("id", id);

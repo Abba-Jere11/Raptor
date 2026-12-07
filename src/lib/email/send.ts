@@ -1,11 +1,18 @@
 import type { EmailTemplate, NotificationStatus } from "@/lib/db/types";
 import { env } from "@/lib/env";
-import { renderEmail, type MergeValues } from "@/lib/email/render";
+import { renderEmail, type MergeValues, type VehicleEmailImage } from "@/lib/email/render";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { RAG_COMPANY } from "@/lib/company";
 
 export type Attachment = { filename: string; content: Buffer; contentType: string };
 
 export type SendResult = { status: NotificationStatus; error?: string; providerId?: string };
+export type DirectSendResult = {
+  status: "sent" | "failed";
+  provider: Provider;
+  providerId?: string;
+  error?: string;
+};
 
 type Provider = "resend" | "mailpit" | "none";
 
@@ -22,14 +29,17 @@ function fromAddress() {
 }
 
 async function deliver(
-  to: string,
+  to: string | string[],
   subject: string,
   html: string,
   text: string,
   attachments: Attachment[],
+  cc: string[] = [],
+  bcc: string[] = [],
 ): Promise<{ provider: Provider; providerId?: string; error?: string }> {
   const via = provider();
   const from = fromAddress();
+  const toAddresses = Array.isArray(to) ? to : [to];
   try {
     if (via === "resend") {
       const res = await fetch("https://api.resend.com/emails", {
@@ -37,7 +47,9 @@ async function deliver(
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           from: `${from.name} <${from.email}>`,
-          to: [to],
+          to: toAddresses,
+          ...(cc.length ? { cc } : {}),
+          ...(bcc.length ? { bcc } : {}),
           subject,
           html,
           text,
@@ -54,7 +66,9 @@ async function deliver(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           From: { Email: from.email, Name: from.name },
-          To: [{ Email: to }],
+          To: toAddresses.map((email) => ({ Email: email })),
+          Cc: cc.map((email) => ({ Email: email })),
+          Bcc: bcc.map((email) => ({ Email: email })),
           Subject: subject,
           HTML: html,
           Text: text,
@@ -71,12 +85,42 @@ async function deliver(
   }
 }
 
-async function footerLine() {
+export async function sendDirectCustomerEmail(args: {
+  to: string | string[];
+  subject: string;
+  html: string;
+  text: string;
+  cc?: string[];
+  bcc?: string[];
+  attachments?: Attachment[];
+}): Promise<DirectSendResult> {
+  const result = await deliver(args.to, args.subject, args.html, args.text, args.attachments ?? [], args.cc ?? [], args.bcc ?? []);
+  if (result.error) {
+    return { status: "failed", provider: result.provider, error: result.error };
+  }
+  return { status: "sent", provider: result.provider, providerId: result.providerId };
+}
+
+export async function customerEmailFooter() {
   const admin = createAdminClient();
   const { data } = await admin.from("public_site_settings").select("legal_name, licence").maybeSingle();
   const name = data?.legal_name?.trim() || "Raptors Auto Group";
   const licence = data?.licence?.trim();
-  return `${name}${licence ? ` · Dealer licence ${licence}` : ""} · Your Raptors contact: reply to this email.`;
+  return `${name}${licence ? ` · Dealer licence ${licence}` : ""} · Business: ${RAG_COMPANY.businessAddress.replace(/\n/g, ", ")} · Correspondence: ${RAG_COMPANY.correspondenceAddress.replace(/\n/g, ", ")} · Your Raptors contact: reply to this email.`;
+}
+
+export function customerPaymentDetails() {
+  return {
+    accountName: RAG_COMPANY.bank.accountName,
+    bankName: RAG_COMPANY.bank.name,
+    accountNumber: RAG_COMPANY.bank.accountNumber,
+    routingNumber: RAG_COMPANY.bank.routingNumber,
+    swiftCode: RAG_COMPANY.bank.swiftCode,
+    bankAddress: RAG_COMPANY.bank.address,
+    zelleEmail: RAG_COMPANY.zelleEmail,
+    businessAddress: RAG_COMPANY.businessAddress,
+    correspondenceAddress: RAG_COMPANY.correspondenceAddress,
+  };
 }
 
 /** The latest approved version, or for staff alerts the latest version of any status. */
@@ -111,6 +155,8 @@ export async function sendTemplateEmail(args: {
   quoteId?: string | null;
   orderId?: string | null;
   sentBy?: string | null;
+  communicationKey?: string | null;
+  vehicleGalleryImages?: VehicleEmailImage[];
   testTemplate?: EmailTemplate;
 }): Promise<SendResult> {
   const admin = createAdminClient();
@@ -140,12 +186,107 @@ export async function sendTemplateEmail(args: {
     return { status: "held", error };
   }
 
-  const rendered = renderEmail(template, args.values, { siteUrl: env.siteUrl, buttonUrl: args.buttonUrl, footer: await footerLine() });
+  const paymentTemplate = new Set(["quotation_sent", "invoice_sent", "payment_received", "paid_in_full"]).has(args.key);
+  const rendered = renderEmail(template, args.values, {
+    siteUrl: env.siteUrl,
+    buttonUrl: args.buttonUrl,
+    footer: await customerEmailFooter(),
+    vehicleGalleryImages: args.vehicleGalleryImages,
+    paymentDetails: paymentTemplate ? customerPaymentDetails() : undefined,
+  });
+  let communicationId: string | null = null;
+  if (
+    args.audience === "customer"
+    && args.sentBy
+    && (args.quoteId || args.orderId || args.enquiryId)
+  ) {
+    const kind =
+      args.key === "quotation_sent"
+        ? "quotation"
+        : args.key === "invoice_sent"
+          ? "invoice"
+          : args.key === "payment_received" || args.key === "paid_in_full"
+            ? "payment"
+            : args.key.includes("acknowledgement") || args.key.includes("received")
+              ? "acknowledgement"
+              : args.orderId
+                ? "order"
+                : "other";
+    const idempotencyKey = args.communicationKey
+      ?? `template:${args.key}:${args.quoteId ?? args.orderId ?? args.enquiryId}`;
+    const existing = await admin
+      .from("customer_communications")
+      .select("id,status,provider_id")
+      .eq("idempotency_key", idempotencyKey)
+      .maybeSingle();
+    if (!existing.error && existing.data?.status === "sent") {
+      await log("sent", rendered.subject, existing.data.provider_id ? "resend" : "none", undefined, existing.data.provider_id ?? undefined);
+      return { status: "sent", providerId: existing.data.provider_id ?? undefined };
+    }
+    if (!existing.error && existing.data?.status === "pending") {
+      return { status: "held", error: "This customer email is already being sent." };
+    }
+    if (existing.error?.code !== "PGRST116" && existing.error?.code && existing.error.code !== "PGRST205") {
+      await log("failed", rendered.subject, "none", existing.error.message);
+      return { status: "failed", error: `The communication could not be checked: ${existing.error.message}` };
+    }
+    const pending = existing.data
+      ? await admin
+          .from("customer_communications")
+          .update({ status: "pending", error: null, sent_at: null })
+          .eq("id", existing.data.id)
+          .select("id")
+          .single()
+      : await admin
+          .from("customer_communications")
+          .insert({
+            kind,
+            status: "pending",
+            enquiry_id: args.enquiryId ?? null,
+            quote_id: args.quoteId ?? null,
+            order_id: args.orderId ?? null,
+            to_email: args.to,
+            subject: rendered.subject,
+            text_body: rendered.text,
+            html_body: rendered.html,
+            provider: "none",
+            sent_by: args.sentBy,
+            idempotency_key: idempotencyKey,
+          })
+          .select("id")
+          .single();
+    if (pending.error || !pending.data) {
+      if (pending.error?.code !== "PGRST205") {
+        await log("failed", rendered.subject, "none", pending.error?.message);
+        return { status: "failed", error: pending.error?.message ?? "The communication could not be recorded." };
+      }
+    } else {
+      communicationId = pending.data.id;
+    }
+  }
   const result = await deliver(args.to, rendered.subject, rendered.html, rendered.text, args.attachments ?? []);
   if (result.error) {
     await log("failed", rendered.subject, result.provider, result.error);
+    if (communicationId) {
+      await admin
+        .from("customer_communications")
+        .update({ status: "failed", provider: result.provider, provider_id: null, error: result.error, sent_at: null })
+        .eq("id", communicationId);
+    }
     return { status: "failed", error: result.error };
   }
   await log("sent", rendered.subject, result.provider, undefined, result.providerId);
+  if (communicationId) {
+    await admin
+      .from("customer_communications")
+      .update({
+        status: "sent",
+        provider: result.provider,
+        provider_id: result.providerId ?? null,
+        error: null,
+        sent_at: new Date().toISOString(),
+      })
+      .eq("id", communicationId);
+  }
   return { status: "sent", providerId: result.providerId };
 }

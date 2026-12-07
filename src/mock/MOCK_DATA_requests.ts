@@ -12,21 +12,6 @@ export const REQUEST_STAGES = [
   "Shipping",
 ] as const;
 
-export const MAKES = [
-  "Mercedes-Benz",
-  "Rolls-Royce",
-  "Ferrari",
-  "Porsche",
-  "Bentley",
-  "Lamborghini",
-  "BMW",
-  "Land Rover",
-  "Toyota",
-  "Lexus",
-  "Ford",
-  "Other",
-];
-
 export type BoardColumn = "New" | "Searching" | "Found" | "Quotation sent" | "Accepted" | "Paid" | "Purchased";
 
 export const BOARD_COLUMNS: BoardColumn[] = ["New", "Searching", "Found", "Quotation sent", "Accepted", "Paid", "Purchased"];

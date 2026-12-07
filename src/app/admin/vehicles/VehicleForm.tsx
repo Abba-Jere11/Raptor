@@ -3,9 +3,21 @@
 import { useActionState, useEffect, useRef } from "react";
 import { PillButton } from "@/components/ui/Button";
 import { Field, Select, TextArea, TextInput } from "@/components/ui/Field";
+import { VehicleReferenceFields, VehicleSpecSelect } from "@/components/ui/VehicleReferenceFields";
 import { useToast } from "@/components/ui/Toast";
-import { addCost, createVehicle, markAvailable, submitVehicle, unsubmitVehicle, updateVehicle, withdrawVehicle, type ActionState } from "@/app/admin/actions";
-import type { Vehicle, VehicleStatus } from "@/lib/db/types";
+import {
+  addCost,
+  createVehicle,
+  markAvailable,
+  relistVehicle,
+  submitVehicle,
+  unsubmitVehicle,
+  updateVehicle,
+  withdrawVehicle,
+  type ActionState,
+} from "@/app/admin/actions";
+import type { FormReferenceValue, Vehicle, VehicleStatus } from "@/lib/db/types";
+import { activeReferenceOptions } from "@/lib/reference-data";
 
 const empty = {
   vin: "",
@@ -32,12 +44,11 @@ const empty = {
 
 function lockedReason(status: VehicleStatus | undefined) {
   if (status === "submitted") return "Waiting for CEO approval. The record is locked. Withdraw the submission to edit again.";
-  if (status === "withdrawn") return "This vehicle was withdrawn and cannot be edited.";
   if (status === "sold") return "This vehicle is sold and cannot be edited.";
   return null;
 }
 
-export function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
+export function VehicleForm({ vehicle, references }: { vehicle?: Vehicle; references: FormReferenceValue[] }) {
   const action = vehicle ? updateVehicle.bind(null, vehicle.id, vehicle.status) : createVehicle;
   const [state, formAction, pending] = useActionState(action, {} as ActionState);
   const v = vehicle ?? empty;
@@ -51,22 +62,24 @@ export function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
           {lockMessage}
         </p>
       )}
-      <Field label="VIN">
-        {(id) => <TextInput id={id} name="vin" defaultValue={v.vin} required className="font-mono" maxLength={17} disabled={locked} />}
+      <Field label="VIN" hint="Optional. Not shown on the public website.">
+        {(id) => <TextInput id={id} name="vin" defaultValue={v.vin ?? ""} className="font-mono" maxLength={17} disabled={locked} />}
       </Field>
-      <Field label="Year">{(id) => <TextInput id={id} name="year" type="number" defaultValue={v.year} required disabled={locked} />}</Field>
-      <Field label="Make">{(id) => <TextInput id={id} name="make" defaultValue={v.make} required disabled={locked} />}</Field>
-      <Field label="Model">{(id) => <TextInput id={id} name="model" defaultValue={v.model} required disabled={locked} />}</Field>
+      <Field label="Year">{(id) => <TextInput id={id} name="year" type="number" min={1900} max={2100} step={1} defaultValue={v.year} required disabled={locked} />}</Field>
+      <VehicleReferenceFields values={references} initialMake={v.make} initialModel={v.model}
+        initialMakeManual={vehicle?.make_manual} initialModelManual={vehicle?.model_manual}
+        initialMakeId={vehicle?.make_reference_id} initialModelId={vehicle?.model_reference_id} required disabled={locked} allowManual />
       <Field label="Trim">{(id) => <TextInput id={id} name="trim" defaultValue={v.trim ?? ""} disabled={locked} />}</Field>
-      <Field label="Body">{(id) => <TextInput id={id} name="body" defaultValue={v.body ?? ""} disabled={locked} />}</Field>
-      <Field label="Fuel">{(id) => <TextInput id={id} name="fuel" defaultValue={v.fuel ?? ""} disabled={locked} />}</Field>
-      <Field label="Transmission">{(id) => <TextInput id={id} name="transmission" defaultValue={v.transmission ?? ""} disabled={locked} />}</Field>
-      <Field label="Drivetrain">{(id) => <TextInput id={id} name="drivetrain" defaultValue={v.drivetrain ?? ""} disabled={locked} />}</Field>
+      <Field label="Body">{(id) => <VehicleSpecSelect id={id} name="body" value={v.body ?? ""} options={activeReferenceOptions(references, "body")} disabled={locked} />}</Field>
+      <Field label="Fuel">{(id) => <VehicleSpecSelect id={id} name="fuel" value={v.fuel ?? ""} options={activeReferenceOptions(references, "fuel")} disabled={locked} />}</Field>
+      <Field label="Transmission">{(id) => <VehicleSpecSelect id={id} name="transmission" value={v.transmission ?? ""} options={activeReferenceOptions(references, "transmission")} disabled={locked} />}</Field>
+      <Field label="Drivetrain">{(id) => <VehicleSpecSelect id={id} name="drivetrain" value={v.drivetrain ?? ""} options={activeReferenceOptions(references, "drivetrain")} disabled={locked} />}</Field>
+      {!vehicle && <p className="text-sm text-slate md:col-span-2">Choose Other to enter a missing make or model manually.</p>}
       <Field label="Engine">{(id) => <TextInput id={id} name="engine" defaultValue={v.engine ?? ""} disabled={locked} />}</Field>
       <Field label="Power">{(id) => <TextInput id={id} name="power" defaultValue={v.power ?? ""} disabled={locked} />}</Field>
       <Field label="Exterior">{(id) => <TextInput id={id} name="exterior" defaultValue={v.exterior ?? ""} disabled={locked} />}</Field>
       <Field label="Interior">{(id) => <TextInput id={id} name="interior" defaultValue={v.interior ?? ""} disabled={locked} />}</Field>
-      <Field label="Mileage">{(id) => <TextInput id={id} name="mileage" type="number" defaultValue={v.mileage} disabled={locked} />}</Field>
+      <Field label="Mileage">{(id) => <TextInput id={id} name="mileage" type="number" min={0} max={2147483647} step={1} defaultValue={v.mileage} required disabled={locked} />}</Field>
       <Field label="Title status">
         {(id) => (
           <Select id={id} name="title_status" defaultValue={v.title_status} disabled={locked}>
@@ -78,7 +91,7 @@ export function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
       </Field>
       <Field label="Location">{(id) => <TextInput id={id} name="location" defaultValue={v.location ?? ""} disabled={locked} />}</Field>
       <Field label="Price (USD)">
-        {(id) => <TextInput id={id} name="price" type="number" defaultValue={v.price_cents / 100} className="tabular" disabled={locked} />}
+        {(id) => <TextInput id={id} name="price" type="number" min={0} step="0.01" defaultValue={v.price_cents / 100} className="tabular" required disabled={locked} />}
       </Field>
       <Field label="Description (shown on the vehicle page)" hint="Plain facts about this vehicle. Leave a blank line between paragraphs." className="md:col-span-2">
         {(id) => <TextArea id={id} name="description" defaultValue={v.description ?? ""} maxLength={4000} className="min-h-36" disabled={locked} />}
@@ -90,9 +103,9 @@ export function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
         <input type="checkbox" name="export_ready" defaultChecked={v.export_ready} className="accent-crimson" disabled={locked} />
         Export-ready (verified)
       </label>
-      {vehicle && (vehicle.status === "approved" || vehicle.status === "available") && (
+      {vehicle && (vehicle.status === "approved" || vehicle.status === "available" || vehicle.status === "reserved") && (
         <Field label="Reason for a change the CEO approves (price, VIN, year, make, model, description, features)" className="md:col-span-2">
-          {(id) => <TextInput id={id} name="change_reason" placeholder="Required if those fields change" />}
+          {(id) => <TextInput id={id} name="change_reason" placeholder="Required if those fields change (Administrator only)" />}
         </Field>
       )}
       {state.error && (
@@ -108,7 +121,7 @@ export function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
       {!locked && (
         <div className="md:col-span-2">
           <PillButton type="submit" variant="dark" disabled={pending}>
-            {vehicle ? "Save" : "Create draft"}
+            {vehicle ? "Save" : "Create listing"}
           </PillButton>
         </div>
       )}
@@ -131,11 +144,13 @@ export function StatusActions({ id, status }: { id: string; status: VehicleStatu
   const [unsubmitState, unsubmitAction, unsubmitPending] = useActionState(unsubmitVehicle.bind(null, id), {} as ActionState);
   const [availableState, availableAction, availablePending] = useActionState(markAvailable.bind(null, id), {} as ActionState);
   const [withdrawState, withdrawAction, withdrawPending] = useActionState(withdrawVehicle.bind(null, id), {} as ActionState);
+  const [relistState, relistAction, relistPending] = useActionState(relistVehicle.bind(null, id), {} as ActionState);
   useToastActionResult(submitState);
   useToastActionResult(unsubmitState);
   useToastActionResult(availableState);
   useToastActionResult(withdrawState);
-  const busy = submitPending || unsubmitPending || availablePending || withdrawPending;
+  useToastActionResult(relistState);
+  const busy = submitPending || unsubmitPending || availablePending || withdrawPending || relistPending;
 
   return (
     <div className="flex flex-col gap-3">
@@ -146,11 +161,18 @@ export function StatusActions({ id, status }: { id: string; status: VehicleStatu
       )}
       <div className="flex flex-wrap items-center gap-2">
         {status === "draft" && (
-          <form action={submitAction}>
-            <PillButton type="submit" variant="primary" size="sm" disabled={busy}>
-              {submitPending ? "Submitting…" : "Submit for CEO approval"}
-            </PillButton>
-          </form>
+          <>
+            <form action={availableAction}>
+              <PillButton type="submit" variant="primary" size="sm" disabled={busy}>
+                {availablePending ? "Listing…" : "List as available"}
+              </PillButton>
+            </form>
+            <form action={submitAction}>
+              <PillButton type="submit" variant="outline" size="sm" arrow={false} disabled={busy}>
+                {submitPending ? "Submitting…" : "Submit for CEO approval"}
+              </PillButton>
+            </form>
+          </>
         )}
         {status === "submitted" && (
           <form action={unsubmitAction}>
@@ -164,7 +186,14 @@ export function StatusActions({ id, status }: { id: string; status: VehicleStatu
             <PillButton type="submit" variant="primary" size="sm" disabled={busy}>
               {availablePending ? "Publishing…" : "Mark available"}
             </PillButton>
-            <p className="text-sm text-slate">CEO approved — this puts it on the public website.</p>
+            <p className="text-sm text-slate">Puts this vehicle on the public website.</p>
+          </form>
+        )}
+        {status === "withdrawn" && (
+          <form action={relistAction}>
+            <PillButton type="submit" variant="primary" size="sm" disabled={busy}>
+              {relistPending ? "Relisting…" : "Relist vehicle"}
+            </PillButton>
           </form>
         )}
         {status !== "withdrawn" && status !== "sold" && (
@@ -172,12 +201,12 @@ export function StatusActions({ id, status }: { id: string; status: VehicleStatu
             <input
               name="reason"
               required
-              placeholder="Reason to withdraw"
+              placeholder="Reason to unlist"
               disabled={busy}
               className="h-9 rounded-full border border-silver px-3 text-sm disabled:opacity-60"
             />
             <PillButton type="submit" variant="outline" size="sm" arrow={false} disabled={busy}>
-              {withdrawPending ? "Withdrawing…" : "Withdraw vehicle"}
+              {withdrawPending ? "Unlisting…" : "Unlist vehicle"}
             </PillButton>
           </form>
         )}
@@ -201,7 +230,7 @@ export function AddCostForm({ id }: { id: string }) {
           </Select>
         )}
       </Field>
-      <Field label="Amount (USD)">{(fid) => <TextInput id={fid} name="amount" type="number" required className="tabular" />}</Field>
+      <Field label="Amount (USD)">{(fid) => <TextInput id={fid} name="amount" type="number" min={0} step="0.01" required className="tabular" />}</Field>
       <Field label="Note" className="sm:col-span-2">
         {(fid) => <TextInput id={fid} name="note" />}
       </Field>

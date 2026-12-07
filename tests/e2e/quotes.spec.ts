@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TEST } from "../helpers/fixtures";
+import { mailpitMessages, waitForMail } from "../helpers/mailpit";
 import { anonClient, totpFresh } from "../helpers/supabase";
 
-const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 const uniqueVin = () => `ZFF67NFA2E${String(Math.floor(1000000 + Math.random() * 8999999))}`;
 
 async function apiSignIn(email: string, password: string, secret: string) {
@@ -28,23 +28,6 @@ async function signIn(page: Page, email: string, password: string, totp: string)
   await page.getByLabel("6-digit code").fill(await totpFresh(totp));
   await page.getByRole("button", { name: "Verify" }).click();
   await page.waitForURL((url) => !url.pathname.includes("two-step"));
-}
-
-async function mailpitMessages() {
-  const res = await fetch(`${MAILPIT}/api/v1/messages`);
-  if (!res.ok) throw new Error(`Mailpit answered ${res.status}`);
-  return (await res.json()) as { messages: Array<{ ID: string; Subject: string; To: Array<{ Address: string }>; Snippet: string }> };
-}
-
-async function waitForMail(predicate: (m: { Subject: string; To: Array<{ Address: string }>; Snippet: string }) => boolean, timeoutMs = 20_000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    const { messages } = await mailpitMessages();
-    const hit = messages.find(predicate);
-    if (hit) return hit;
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error("Mailpit never received the expected message");
 }
 
 test("quote request becomes an enquiry, then a sent quotation with a Mailpit email", async ({ page }) => {
@@ -84,13 +67,11 @@ test("quote request becomes an enquiry, then a sent quotation with a Mailpit ema
       title_status: "clean",
       description: "MOCK DATA vehicle for the quotation browser check.\n\nSecond paragraph.",
       features: ["Carbon seats", "Front lift"],
+      status: "available",
     })
     .select("id, slug")
     .single();
   expect(created.error).toBeNull();
-  expect((await admin.from("vehicles").update({ status: "submitted" }).eq("id", created.data!.id)).error).toBeNull();
-  expect((await ceo.rpc("approve_vehicle", { p_id: created.data!.id })).error).toBeNull();
-  expect((await admin.from("vehicles").update({ status: "available" }).eq("id", created.data!.id)).error).toBeNull();
 
   await page.goto(`/inventory/${created.data!.slug}`);
   await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
@@ -100,15 +81,30 @@ test("quote request becomes an enquiry, then a sent quotation with a Mailpit ema
   await expect(drawer).toBeVisible();
   // Form start timestamp is set on mount; wait past the bot minimum fill time.
   await page.waitForTimeout(2_600);
-  await drawer.getByRole("textbox", { name: "Your name" }).fill("Sample Buyer");
-  await drawer.getByRole("textbox", { name: "Email" }).fill(buyerEmail);
-  await drawer.getByLabel("Where is it going?").selectOption(destination.data!.id);
+  await drawer.getByRole("textbox", { name: "Full name" }).fill("Sample Buyer");
+  await drawer.getByRole("textbox", { name: "Email address" }).fill(buyerEmail);
+  await drawer.getByLabel("Search destination countries").fill("Gha");
+  await drawer.getByLabel("Destination country").selectOption("Ghana");
+  await drawer.getByLabel("Destination port").selectOption("other");
+  await drawer.getByLabel("Other destination port").fill("Manual port");
+  const manualDestination = await drawer.locator("form").evaluate((form) => {
+    if (!(form instanceof HTMLFormElement)) throw new Error("Quotation form not found.");
+    const data = new FormData(form);
+    return { country: data.get("destination_country"), destination: data.get("destination_id"), port: data.get("destination_other") };
+  });
+  expect(manualDestination).toEqual({ country: "Ghana", destination: "other", port: "Manual port" });
+  await drawer.getByLabel("Destination port").selectOption(destination.data!.id);
   await drawer.getByRole("button", { name: "Request a quotation" }).click();
   await expect(drawer.getByText("Your request is with us.")).toBeVisible({ timeout: 20_000 });
   const reference = await drawer.locator(".font-mono").first().textContent();
   expect(reference).toMatch(/^ENQ-\d{4}-\d{4}$/);
 
   await waitForMail((m) => m.To.some((t) => t.Address === buyerEmail) && /request|enquiry|quotation/i.test(m.Subject));
+  const submittedEnquiry = await ceo.from("enquiries").select("id, kind, vehicle_id").eq("reference", reference!).single();
+  expect(submittedEnquiry.error).toBeNull();
+  expect(submittedEnquiry.data).toMatchObject({ kind: "quote_request", vehicle_id: created.data!.id });
+  const initialCustomerMessages = (await mailpitMessages()).messages.filter((message) => message.To.some((to) => to.Address === buyerEmail));
+  expect(initialCustomerMessages).toHaveLength(1);
 
   await signIn(page, TEST.ceo.email, TEST.ceo.password, TEST.ceo.totp);
   await page.goto("/ceo/enquiries");
@@ -139,8 +135,11 @@ test("quote request becomes an enquiry, then a sent quotation with a Mailpit ema
     (m) => m.To.some((t) => t.Address === buyerEmail) && /quotation|Q-\d{4}-\d{4}/i.test(`${m.Subject} ${m.Snippet}`),
   );
   const afterSend = await mailpitMessages();
-  expect(afterSend.messages.filter((m) => m.To.some((t) => t.Address === buyerEmail)).length).toBeGreaterThan(countBefore);
+  expect(afterSend.messages.filter((m) => m.To.some((t) => t.Address === buyerEmail))).toHaveLength(countBefore + 1);
 
   await expect(page.getByText(/Q-\d{4}-\d{4}/).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Issued", exact: true })).toBeVisible();
+  const quoteId = new URL(page.url()).pathname.split("/").pop()!;
+  const issuedQuote = await ceo.from("quotes").select("enquiry_id").eq("id", quoteId).single();
+  expect(issuedQuote.data?.enquiry_id).toBe(submittedEnquiry.data?.id);
 });

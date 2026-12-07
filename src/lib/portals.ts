@@ -8,6 +8,7 @@ export const ADMIN_NAV: PortalNavItem[] = [
   { label: "Photos & documents", href: routes.admin.media },
   { label: "Shipments", href: routes.admin.shipments },
   { label: "Destinations", href: routes.admin.destinations },
+  { label: "Reference data", href: routes.admin.references },
   { label: "Staff accounts", href: routes.admin.staff },
   { label: "Roles & permissions", href: `${routes.admin.staff}#permissions` },
   { label: "Approved corrections" },
@@ -21,33 +22,83 @@ export const ADMIN_NAV: PortalNavItem[] = [
 ];
 
 export const CEO_NAV: PortalNavItem[] = [
-  { label: "Home", href: routes.ceo.home },
-  { label: "Approvals", href: routes.ceo.approvals },
-  { label: "Enquiries", href: routes.ceo.enquiries },
-  { label: "Quotes", href: routes.ceo.quotes },
-  { label: "Customers" },
-  { label: "Vehicle requests" },
-  { label: "Orders", href: routes.ceo.orders },
-  { label: "Payments", href: routes.ceo.payments },
-  { label: "Finance" },
-  { label: "Vehicles", href: routes.ceo.vehicles },
-  { label: "Shipments", href: routes.ceo.shipments },
-  { label: "Destinations & rates", href: routes.ceo.destinations },
-  { label: "Fees & pricing" },
-  { label: "Website content", href: routes.ceo.website },
-  { label: "Email templates", href: routes.ceo.templates },
-  { label: "Staff & roles", href: routes.ceo.staff },
-  { label: "Audit log", href: routes.ceo.audit },
-  { label: "Reports" },
+  { section: "Home", label: "Home", href: routes.ceo.home },
+  { section: "Management", label: "Approvals", href: routes.ceo.approvals },
+  {
+    section: "Inbox",
+    label: "Enquiries",
+    children: [
+      { label: "General Enquiries", href: `${routes.ceo.enquiries}?category=general` },
+      { label: "Vehicle Enquiries", href: `${routes.ceo.enquiries}?category=vehicle` },
+      { label: "Vehicle Sourcing Requests", href: `${routes.ceo.enquiries}?category=sourcing` },
+      { label: "Quote Requests", href: `${routes.ceo.enquiries}?category=quote` },
+    ],
+  },
+  { section: "Inbox", label: "Emails", href: routes.ceo.mail },
+  { section: "Inbox", label: "Orders", href: routes.ceo.orders },
+  { section: "Inbox", label: "Payments", href: routes.ceo.payments },
+  { section: "Business", label: "Quotations", href: routes.ceo.quotes },
+  { section: "Business", label: "Customers" },
+  { section: "Business", label: "Vehicles", href: routes.ceo.vehicles },
+  { section: "Business", label: "Shipments", href: routes.ceo.shipments },
+  { section: "Configuration", label: "Destinations & Rates", href: routes.ceo.destinations },
+  { section: "Configuration", label: "Fees & Pricing" },
+  { section: "Configuration", label: "Website Content", href: routes.ceo.website },
+  { section: "Configuration", label: "Email Templates", href: routes.ceo.templates },
+  { section: "Administration", label: "Staff & Roles", href: routes.ceo.staff },
+  { section: "Administration", label: "Audit Log", href: routes.ceo.audit },
 ];
 
-const CEO_ONLY = new Set(["Approvals", "Staff & roles", "Audit log", "Website content"]);
-const SALES_HIDDEN = new Set([...CEO_ONLY, "Payments"]);
-const FINANCE_HIDDEN = new Set([...CEO_ONLY, "Enquiries", "Email templates"]);
+const CEO_ONLY = new Set(["Approvals", "Staff & Roles", "Audit Log", "Website Content", "Emails"]);
+const SALES_HIDDEN = new Set([...CEO_ONLY, "Payments", "Fees & Pricing"]);
+const FINANCE_HIDDEN = new Set([...CEO_ONLY, "Website Content"]);
 
-/** Sales and Finance can open the CEO portal; items outside their role stay disabled. */
-export function ceoNav(role: StaffRole): PortalNavItem[] {
-  if (role === "ceo") return CEO_NAV;
+export type CeoBadgeCounts = Partial<Record<
+  | "Approvals"
+  | "Enquiries"
+  | "General Enquiries"
+  | "Vehicle Enquiries"
+  | "Vehicle Sourcing Requests"
+  | "Quote Requests"
+  | "Orders"
+  | "Payments"
+  | "Quotations"
+  | "Shipments",
+  number
+>>;
+
+const BADGE_LABELS: Record<keyof CeoBadgeCounts, string> = {
+  Approvals: "pending approvals",
+  Enquiries: "unanswered enquiries",
+  "General Enquiries": "awaiting response",
+  "Vehicle Enquiries": "awaiting response",
+  "Vehicle Sourcing Requests": "requests requiring attention",
+  "Quote Requests": "awaiting response",
+  Orders: "active orders",
+  Payments: "orders with outstanding balances",
+  Quotations: "quotations requiring attention",
+  Shipments: "shipments requiring attention",
+};
+
+/** Sales and Finance can open the CEO portal; items outside their role stay disabled or filtered. */
+export function ceoNav(role: StaffRole, badges: CeoBadgeCounts = {}): PortalNavItem[] {
   const hidden = role === "finance" ? FINANCE_HIDDEN : SALES_HIDDEN;
-  return CEO_NAV.map((n) => (hidden.has(n.label) ? { label: n.label } : n));
+  const visibleNav = role === "ceo" ? CEO_NAV : CEO_NAV.flatMap((item) => {
+    if (hidden.has(item.label) || (role === "finance" && item.label === "Enquiries")) return [];
+    if (item.children) {
+      const children = item.children.filter((child) => !hidden.has(child.label));
+      return children.length ? [{ ...item, children }] : [];
+    }
+    return [item];
+  });
+  return visibleNav.map((item) => ({
+    ...item,
+    badge: badges[item.label as keyof CeoBadgeCounts],
+    badgeLabel: BADGE_LABELS[item.label as keyof CeoBadgeCounts],
+    children: item.children?.map((child) => ({
+      ...child,
+      badge: badges[child.label as keyof CeoBadgeCounts],
+      badgeLabel: BADGE_LABELS[child.label as keyof CeoBadgeCounts],
+    })),
+  }));
 }

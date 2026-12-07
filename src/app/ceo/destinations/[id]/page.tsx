@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { CeoShell } from "@/components/portal/CeoShell";
 import { AddRateForm, DestinationDetailsForm, RateList } from "@/components/portal/DestinationRateForms";
 import { requireStaff } from "@/lib/auth";
+import { loadActiveReferences } from "@/lib/reference-queries";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,6 +23,7 @@ export default async function CeoDestinationPage({ params }: Props) {
   ]);
   if (!destination) notFound();
   const canEdit = staff.role === "ceo";
+  const references = canEdit ? await loadActiveReferences(["country", "port"]) : [];
 
   return (
     <CeoShell title={`${destination.port}, ${destination.country}`} active="Destinations & rates" role={staff.role}>
@@ -44,7 +46,7 @@ export default async function CeoDestinationPage({ params }: Props) {
             </Card>
             <Card className="p-6">
               <h2 className="mb-4 font-display text-base font-semibold">Port details</h2>
-              <DestinationDetailsForm destination={destination} canSetStatus />
+              <DestinationDetailsForm destination={destination} canSetStatus references={references} />
             </Card>
           </div>
         )}

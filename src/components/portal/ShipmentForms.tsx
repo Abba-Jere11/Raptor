@@ -24,7 +24,6 @@ import {
   uploadShipmentDocument,
 } from "@/lib/shipment-actions";
 import {
-  DELAY_REASON_OPTIONS,
   SHIPMENT_DOCUMENT_KIND_LABEL,
   SHIPMENT_STAGE_LABEL,
   SHIPMENT_STAGES,
@@ -126,6 +125,7 @@ export function ShipmentDetailsForm({
   canEdit: boolean;
 }) {
   const [state, action, pending] = useActionState(updateShipment.bind(null, shipment.id), {});
+  const [delayed, setDelayed] = useState(shipment.delayed);
   const linkedLock = shipment.order_id
     ? "This shipment is linked to an order. Booking, forwarder, vessel details and the funds-cleared tick wait until the order is paid in full, unless the CEO records an override."
     : null;
@@ -152,7 +152,7 @@ export function ShipmentDetailsForm({
     );
   }
   return (
-    <form action={action} className="grid gap-4 sm:grid-cols-2">
+    <form action={action} onReset={(event) => event.preventDefault()} className="grid gap-4 sm:grid-cols-2">
       {linkedLock && <p className="sm:col-span-2 rounded-panel bg-amber-bg p-3 text-sm text-amber-text">{linkedLock}</p>}
       <Field label="Stage">
         {(id) => (
@@ -216,23 +216,14 @@ export function ShipmentDetailsForm({
         {(id) => <TextInput id={id} name="vessel_cutoff_at" type="datetime-local" defaultValue={toDatetimeLocal(shipment.vessel_cutoff_at)} />}
       </Field>
       <label className="flex items-start gap-3 rounded-panel border border-platinum p-4 text-sm sm:col-span-2">
-        <input type="checkbox" name="delayed" defaultChecked={shipment.delayed} className="mt-0.5 h-4 w-4 accent-crimson" />
+        <input type="checkbox" name="delayed" checked={delayed} onChange={(event) => setDelayed(event.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" />
         <span>
           <span className="font-semibold">Delay reported</span>
           <span className="block text-slate">Operational flag only. Buyers are not notified until Milestone 7B.</span>
         </span>
       </label>
       <Field label="Delay reason" className="sm:col-span-2">
-        {(id) => (
-          <Select id={id} name="delay_reason" defaultValue={shipment.delay_reason ?? ""}>
-            <option value="">None</option>
-            {DELAY_REASON_OPTIONS.map((reason) => (
-              <option key={reason} value={reason}>
-                {reason}
-              </option>
-            ))}
-          </Select>
-        )}
+        {(id) => <TextInput id={id} name="delay_reason" defaultValue={shipment.delay_reason ?? ""} maxLength={200} required={delayed} />}
       </Field>
       <Field label="Internal notes" className="sm:col-span-2">
         {(id) => <TextArea id={id} name="notes" defaultValue={shipment.notes ?? ""} maxLength={2000} />}
@@ -296,7 +287,7 @@ export function OperationalUpdateForm({ shipmentId }: { shipmentId: string }) {
   const [state, action, pending] = useActionState(addShipmentUpdate.bind(null, shipmentId), {});
   const [delayed, setDelayed] = useState(false);
   return (
-    <form action={action} key={state.ok} className="grid gap-4">
+    <form action={action} key={state.ok} onReset={(event) => event.preventDefault()} className="grid gap-4">
       <Field label="Stage (optional)">
         {(id) => (
           <Select id={id} name="stage" defaultValue="">
@@ -321,15 +312,7 @@ export function OperationalUpdateForm({ shipmentId }: { shipmentId: string }) {
       {delayed && (
         <>
           <Field label="Delay reason">
-            {(id) => (
-              <Select id={id} name="delay_reason" required>
-                {DELAY_REASON_OPTIONS.map((reason) => (
-                  <option key={reason} value={reason}>
-                    {reason}
-                  </option>
-                ))}
-              </Select>
-            )}
+            {(id) => <TextInput id={id} name="delay_reason" maxLength={200} required />}
           </Field>
           <Field label="New arrival range">{(id) => <TextInput id={id} name="new_arrival_range" maxLength={80} />}</Field>
         </>

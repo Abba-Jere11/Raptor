@@ -6,16 +6,18 @@ import type { ActionState } from "@/app/ceo/actions";
 import { requireStaff } from "@/lib/auth";
 import type { AcceptanceMethod, QuoteLineKind } from "@/lib/db/types";
 import { currentTemplate, sendTemplateEmail } from "@/lib/email/send";
+import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
 import { renderQuotationPdf } from "@/lib/pdf/QuotationPdf";
 import { ISSUED_BUCKET, issuedPdfPath, loadQuoteDocument } from "@/lib/quote-document";
+import { loadVehicleEmailImages } from "@/lib/media/cover";
 import { ACCEPTANCE_METHOD_LABEL, EDITABLE_LINE_KINDS, LINE_KIND_LABEL, destinationLabel, parseDollars, vehicleTitle } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { isValidIsoDate } from "@/lib/validation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function text(form: FormData, name: string) {
   return String(form.get(name) ?? "").trim();
@@ -35,7 +37,7 @@ export async function saveQuote(id: string, _prev: ActionState, form: FormData):
   const note = text(form, "customer_note");
   if (destination && !UUID.test(destination)) return { error: "Choose a destination." };
   if (method && method !== "container" && method !== "roro") return { error: "Choose a shipping method." };
-  if (!DATE.test(validUntil)) return { error: "Enter a valid-until date." };
+  if (!isValidIsoDate(validUntil)) return { error: "Enter a valid-until date." };
   if (!notIncluded) return { error: "Say what the quotation does not include." };
   if (notIncluded.length > 1000 || note.length > 1000) return { error: "Keep each text under 1,000 characters." };
   const supabase = await createClient();
@@ -168,24 +170,34 @@ async function deliverQuote(id: string, staffId: string): Promise<ActionState> {
     const { error } = await supabase.rpc("attach_quote_pdf", { p_id: id, p_path: path });
     if (error) return { error: error.message };
   }
+  const vehicleImages = await loadVehicleEmailImages(doc.vehicle.id, env.siteUrl);
   const result = await sendTemplateEmail({
     key: "quotation_sent",
     audience: "customer",
     to: doc.quote.sent_to ?? doc.customer.email,
     values: {
       customer_name: doc.customer.name,
-      quote_number: doc.quote.number,
+      quotation_number: doc.quote.number,
       vehicle_title: vehicleTitle(doc.vehicle),
-      destination: destinationLabel(doc.destination),
-      quote_total: `${formatMoney({ cents: doc.totals.totalCents, currency: "USD" })} USD`,
-      valid_until: formatDate(doc.quote.valid_until),
+      quotation_total: `${formatMoney({ cents: doc.totals.totalCents, currency: "USD" })}`,
+      quotation_valid_until: formatDate(doc.quote.valid_until),
+      destination_port: destinationLabel(doc.destination),
+      vehicle_image_url: vehicleImages.primary?.url ?? null,
     },
+    vehicleGalleryImages: vehicleImages.additional,
     attachments: [{ filename: `${doc.quote.number}.pdf`, content: pdf, contentType: "application/pdf" }],
     enquiryId: doc.quote.enquiry_id,
     quoteId: id,
     sentBy: staffId,
   });
   if (result.status !== "sent") return { error: `Quotation ${doc.quote.number} is issued, but the email did not go: ${result.error}. Use Retry email.` };
+  if (doc.quote.enquiry_id) {
+    await supabase
+      .from("enquiries")
+      .update({ first_response_at: new Date().toISOString() })
+      .eq("id", doc.quote.enquiry_id)
+      .is("first_response_at", null);
+  }
   return { ok: `Quotation ${doc.quote.number} sent to ${doc.quote.sent_to ?? doc.customer.email}.` };
 }
 
@@ -214,11 +226,11 @@ export async function recordAcceptance(id: string, _prev: ActionState, form: For
   const method = text(form, "method") as AcceptanceMethod;
   const on = text(form, "accepted_on");
   if (!(method in ACCEPTANCE_METHOD_LABEL)) return { error: "Choose how the customer accepted." };
-  if (!DATE.test(on)) return { error: "Enter the date the customer accepted." };
+  if (!isValidIsoDate(on)) return { error: "Enter the date the customer accepted." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("record_quote_acceptance", { p_id: id, p_method: method, p_accepted_on: on, p_note: text(form, "note") || null });
   if (error) return { error: error.message };
-  const { data: order } = await supabase.from("orders").select("id").eq("quote_id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("id, reference, customer_id, vehicle_id").eq("quote_id", id).maybeSingle();
   done(id);
   if (order) {
     revalidatePath(routes.ceo.orders);
@@ -231,6 +243,7 @@ export async function recordDeclined(id: string, _prev: ActionState, form: FormD
   await requireStaff(["ceo", "sales"]);
   const reason = text(form, "reason");
   if (!reason) return { error: "Record the reason the customer gave." };
+  if (reason.length > 1000) return { error: "Keep the reason within 1,000 characters." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("record_quote_declined", { p_id: id, p_reason: reason });
   if (error) return { error: error.message };

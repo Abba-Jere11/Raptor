@@ -307,6 +307,7 @@ export function VehicleMediaPanel({
                   aria-label={`Flaw for ${name}`}
                   defaultValue={photo.flaw_label ?? ""}
                   maxLength={120}
+                  disabled={busy}
                   className="h-9 rounded-panel border border-silver px-2 text-sm"
                   onBlur={(event) => {
                     const next = event.target.value;

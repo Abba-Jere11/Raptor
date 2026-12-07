@@ -1,1 +1,1 @@
-Interim emblems cropped from Raptors Auto Group Master Plan v5, Figure 1 (page 15). Replace with the final high-resolution logo file (Decision 8).
+Official Raptors Auto Group logo from RAG_logo.pdf (vector). Gray is rendered black in light assets and white in dark assets; red is preserved. Decision 8.

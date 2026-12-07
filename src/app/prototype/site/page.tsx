@@ -25,7 +25,7 @@ export default function HomePage() {
               Premium vehicles, found and delivered worldwide.
             </h1>
             <div className="mt-8 flex flex-wrap gap-3">
-              <PillButton href={routes.site.request} variant="primary" size="lg">
+              <PillButton href="/#enquiry" variant="primary" size="lg">
                 Request a vehicle
               </PillButton>
               <PillButton href={routes.site.inventory} variant="outline" size="lg">
@@ -100,7 +100,7 @@ export default function HomePage() {
               you, and you never pay a middleman&apos;s guess: you receive one clear quotation.
             </p>
             <div className="mt-8">
-              <PillButton href={routes.site.request} variant="primary">
+              <PillButton href="/#enquiry" variant="primary">
                 Request a vehicle
               </PillButton>
             </div>
@@ -121,7 +121,7 @@ export default function HomePage() {
         <div className="mt-8 grid gap-5 md:grid-cols-3">
           <Card className="p-7">
             <Step n={1} title="Tell us what you want">
-              Any make, any model, any year. Four short steps.
+              Tell us the make, model and other details you know.
             </Step>
           </Card>
           <Card className="p-7">
@@ -199,7 +199,7 @@ export default function HomePage() {
             <h2 className="text-3xl font-semibold">Cannot find the car you want?</h2>
             <p className="mt-2 text-slate">Tell us the make and model. We search and send you a quotation.</p>
           </div>
-          <PillButton href={routes.site.request} variant="primary" size="lg">
+          <PillButton href="/#enquiry" variant="primary" size="lg">
             Request a vehicle
           </PillButton>
         </Card>

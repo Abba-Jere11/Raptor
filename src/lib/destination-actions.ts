@@ -5,17 +5,20 @@ import type { ActionState } from "@/app/ceo/actions";
 import { requireStaff } from "@/lib/auth";
 import type { DestinationStatus } from "@/lib/db/types";
 import { DESTINATION_STATUS_LABEL, parseDollars } from "@/lib/quotes";
+import { validateDestinationReferences } from "@/lib/reference-data";
+import { loadActiveReferences } from "@/lib/reference-queries";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
+import { isValidIsoDate } from "@/lib/validation";
 
-function fields(form: FormData): { error: string } | { country: string; port: string; notes: string | null } {
-  const country = String(form.get("country") ?? "").trim();
-  const port = String(form.get("port") ?? "").trim();
+function fields(form: FormData): { error: string } | { country: string; port: string; country_manual: boolean; port_manual: boolean; notes: string | null } {
+  const country = String(form.get("country") ?? "");
+  const port = String(form.get("port") ?? "");
   const notes = String(form.get("notes") ?? "").trim();
-  if (!country || country.length > 80) return { error: "Enter the country." };
-  if (!port || port.length > 80) return { error: "Enter the port." };
+  if (Array.from(country.trim()).length < 2 || Array.from(country.trim()).length > 80) return { error: "Enter the country." };
+  if (Array.from(port.trim()).length < 2 || Array.from(port.trim()).length > 80) return { error: "Enter the port." };
   if (notes.length > 500) return { error: "Keep notes under 500 characters." };
-  return { country, port, notes: notes || null };
+  return { country, port, country_manual: form.get("country_manual") === "1", port_manual: form.get("port_manual") === "1", notes: notes || null };
 }
 
 function refresh(id?: string) {
@@ -36,6 +39,9 @@ export async function addDestination(_prev: ActionState, form: FormData): Promis
   const { staff } = await requireStaff(["ceo", "administrator"]);
   const parsed = fields(form);
   if ("error" in parsed) return { error: parsed.error };
+  const references = await loadActiveReferences(["country", "port"]);
+  const referenceError = validateDestinationReferences(references, parsed, undefined, { country: parsed.country_manual, port: parsed.port_manual });
+  if (referenceError) return { error: referenceError };
   const requested = String(form.get("status") ?? "confirm_each_time") as DestinationStatus;
   const status: DestinationStatus = staff.role === "ceo" && requested in DESTINATION_STATUS_LABEL ? requested : "confirm_each_time";
   const supabase = await createClient();
@@ -49,9 +55,17 @@ export async function updateDestination(id: string, _prev: ActionState, form: Fo
   const { staff } = await requireStaff(["ceo", "administrator"]);
   const parsed = fields(form);
   if ("error" in parsed) return { error: parsed.error };
+  const supabase = await createClient();
+  const { data: current, error: currentError } = await supabase.from("destinations").select("country,port").eq("id", id).single();
+  if (currentError || !current) return { error: currentError?.message ?? "The destination could not be loaded." };
+  const references = await loadActiveReferences(["country", "port"]);
+  const referenceError = validateDestinationReferences(references, parsed, current, { country: parsed.country_manual, port: parsed.port_manual });
+  if (referenceError) return { error: referenceError };
   const update: {
     country: string;
     port: string;
+    country_manual: boolean;
+    port_manual: boolean;
     notes: string | null;
     status?: DestinationStatus;
     methods?: string | null;
@@ -78,7 +92,6 @@ export async function updateDestination(id: string, _prev: ActionState, form: Fo
     if (documents.length > 500) return { error: "Keep the documents note under 500 characters." };
     update.documents_note = documents || null;
   }
-  const supabase = await createClient();
   const { error } = await supabase.from("destinations").update(update).eq("id", id);
   if (error) return { error: friendly(error.message) };
   refresh(id);
@@ -99,8 +112,8 @@ export async function addDestinationRate(destinationId: string, _prev: ActionSta
   if (low == null) return { error: "Enter the low estimate in US dollars." };
   if (high == null) return { error: "Enter the high estimate in US dollars." };
   if (high < low) return { error: "The high estimate cannot be below the low estimate." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return { error: "Enter the date this rate starts." };
-  if (validUntil && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) return { error: "Enter a valid end date, or leave it blank." };
+  if (!isValidIsoDate(validFrom)) return { error: "Enter the date this rate starts." };
+  if (validUntil && !isValidIsoDate(validUntil)) return { error: "Enter a valid end date, or leave it blank." };
   if (validUntil && validUntil < validFrom) return { error: "The end date cannot be before the start date." };
   const minDays = transitMin ? Number(transitMin) : null;
   const maxDays = transitMax ? Number(transitMax) : null;

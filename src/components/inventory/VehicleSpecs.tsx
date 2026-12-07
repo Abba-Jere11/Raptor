@@ -1,29 +1,31 @@
-import { cn } from "@/lib/cn";
 import type { PublicVehicle } from "@/lib/db/types";
-import { formatMiles } from "@/lib/format";
 import { titleStatusLabel } from "@/lib/inventory";
+import { VehicleSpecTabs, type VehicleSpecGroup } from "./VehicleSpecTabs";
 
-type Spec = { label: string; value: React.ReactNode; mono?: boolean };
+type PublicVehicleDetails = Omit<PublicVehicle, "vin">;
+type Spec = { label: string; value: string; mono?: boolean };
 
-function keep(rows: Array<Spec | false | null | undefined>): Spec[] {
+function keep(rows: Array<{ label: string; value: string | null; mono?: boolean } | false | null | undefined>): Spec[] {
   return rows.filter((row): row is Spec => Boolean(row && row.value));
 }
 
-function groups(vehicle: PublicVehicle) {
+function groups(vehicle: PublicVehicleDetails, publicDocumentCount: number): VehicleSpecGroup[] {
   return [
     {
+      id: "identity",
       title: "Identity",
       rows: keep([
-        { label: "Year", value: String(vehicle.year) },
         { label: "Make", value: vehicle.make },
         { label: "Model", value: vehicle.model },
         { label: "Trim", value: vehicle.trim },
         { label: "Body", value: vehicle.body },
         { label: "Exterior", value: vehicle.exterior },
         { label: "Interior", value: vehicle.interior },
+        { label: "Stock reference", value: vehicle.stock_number, mono: true },
       ]),
     },
     {
+      id: "performance",
       title: "Performance",
       rows: keep([
         { label: "Engine", value: vehicle.engine },
@@ -34,58 +36,29 @@ function groups(vehicle: PublicVehicle) {
       ]),
     },
     {
+      id: "condition",
       title: "Condition & records",
       rows: keep([
-        { label: "Mileage", value: formatMiles(vehicle.mileage) },
         { label: "Title", value: titleStatusLabel(vehicle.title_status) },
         { label: "Location", value: vehicle.location },
+        { label: "Availability", value: vehicle.status === "available" ? "Available" : vehicle.status === "reserved" ? "Reserved" : "Sold" },
         vehicle.export_ready && { label: "Export", value: "Export-ready" },
-        { label: "Stock number", value: vehicle.stock_number, mono: true },
-        { label: "VIN", value: vehicle.vin, mono: true },
+        publicDocumentCount > 0 && { label: "Public documents", value: String(publicDocumentCount) },
       ]),
     },
-  ].filter((group) => group.rows.length > 0);
+  ]
+    .filter((group) => group.rows.length > 0)
+    .map((group) => ({ id: group.id, title: group.title, rows: group.rows }));
 }
 
 /** Specification groups for the public vehicle page. */
-export function VehicleSpecs({ vehicle }: { vehicle: PublicVehicle }) {
-  const detail = groups(vehicle);
+export function VehicleSpecs({ vehicle, publicDocumentCount }: { vehicle: PublicVehicleDetails; publicDocumentCount: number }) {
+  const detail = groups(vehicle, publicDocumentCount);
   if (detail.length === 0) return null;
 
   return (
-    <section aria-labelledby="specs-heading" className="mt-24 border-t border-platinum md:mt-32">
-      <div className="shell py-16 md:py-20 lg:py-24">
-        <div data-reveal className="max-w-2xl">
-          <p className="eyebrow">Specifications</p>
-          <h2 id="specs-heading" className="display-lg mt-3">
-            The details.
-          </h2>
-          <p className="lede mt-4 text-slate">Identity, performance, condition and the identifiers used on documents.</p>
-        </div>
-
-        <div data-reveal className="mt-12 grid gap-12 md:mt-16 lg:grid-cols-3 lg:gap-16">
-          {detail.map((group) => (
-            <div key={group.title}>
-              <h3 className="font-display text-lg font-semibold tracking-tight">{group.title}</h3>
-              <dl className="mt-5 border-t border-charcoal">
-                {group.rows.map((row) => (
-                  <div key={row.label} className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-baseline gap-4 border-b border-platinum py-3.5">
-                    <dt className="text-sm text-slate">{row.label}</dt>
-                    <dd
-                      className={cn(
-                        "text-right text-[0.9375rem] font-semibold text-charcoal",
-                        row.mono && "font-mono text-[0.8125rem] font-medium tracking-tight break-all",
-                      )}
-                    >
-                      {row.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
+    <div data-reveal>
+      <VehicleSpecTabs groups={detail} />
+    </div>
   );
 }

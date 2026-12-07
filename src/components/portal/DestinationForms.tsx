@@ -4,8 +4,9 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { PillButton } from "@/components/ui/Button";
 import { Field, Select, TextInput } from "@/components/ui/Field";
+import { DestinationReferenceFields } from "@/components/portal/DestinationReferenceFields";
 import { addDestination, updateDestination } from "@/lib/destination-actions";
-import type { Destination } from "@/lib/db/types";
+import type { Destination, FormReferenceValue } from "@/lib/db/types";
 import { DESTINATION_STATUS_LABEL } from "@/lib/quotes";
 
 function Message({ state }: { state: { ok?: string; error?: string } }) {
@@ -26,12 +27,12 @@ function StatusSelect({ defaultValue, label, id }: { defaultValue: string; label
   );
 }
 
-export function AddDestinationForm({ canSetStatus }: { canSetStatus: boolean }) {
+export function AddDestinationForm({ canSetStatus, references }: { canSetStatus: boolean; references: FormReferenceValue[] }) {
   const [state, action, pending] = useActionState(addDestination, {});
   return (
     <form action={action} key={state.ok} className="grid gap-4">
-      <Field label="Country">{(id) => <TextInput id={id} name="country" maxLength={80} required />}</Field>
-      <Field label="Port">{(id) => <TextInput id={id} name="port" maxLength={80} required />}</Field>
+      <DestinationReferenceFields values={references} />
+      <p className="text-sm text-slate">Missing options can be added or activated under Reference data by the CEO or Administrator.</p>
       <Field label="Notes (staff only)">{(id) => <TextInput id={id} name="notes" maxLength={500} />}</Field>
       {canSetStatus ? (
         <Field label="Status">{(id) => <StatusSelect id={id} defaultValue="confirm_each_time" />}</Field>
@@ -50,16 +51,18 @@ export function DestinationRow({
   destination,
   canSetStatus,
   ratesHref,
+  references,
 }: {
   destination: Destination;
   canSetStatus: boolean;
   ratesHref: string;
+  references: FormReferenceValue[];
 }) {
   const [state, action, pending] = useActionState(updateDestination.bind(null, destination.id), {});
   return (
     <form action={action} className="grid items-start gap-2 border-b border-platinum py-3 md:grid-cols-[1fr_1fr_1.4fr_190px_auto_auto]">
-      <TextInput name="country" aria-label="Country" defaultValue={destination.country} maxLength={80} required />
-      <TextInput name="port" aria-label="Port" defaultValue={destination.port} maxLength={80} required />
+      <DestinationReferenceFields values={references} initialCountry={destination.country} initialPort={destination.port}
+        initialCountryManual={destination.country_manual} initialPortManual={destination.port_manual} inline />
       <TextInput name="notes" aria-label="Notes" defaultValue={destination.notes ?? ""} maxLength={500} />
       {canSetStatus ? (
         <StatusSelect defaultValue={destination.status} label={`Status for ${destination.port}`} />

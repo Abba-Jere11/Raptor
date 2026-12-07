@@ -15,7 +15,7 @@ Video uploads use **Mux**. Until the Mux keys are in `.env.local`, paste an http
 | Video: https link now, Mux direct upload when the keys exist | Panel and `/api/webhooks/mux` | Done |
 | Library health: storage used, failed uploads, retry, re-process | `/admin/media` | Done |
 | CEO can open a vehicle and see media, including private documents | `/ceo/vehicles/[id]` | Done |
-| Sales, Finance and anonymous users cannot read media or the files | Database policies and `/media/[id]` | Done |
+| Sales, Finance and anonymous users cannot read media or the files | Database policies and `/api/media/[id]` | Done |
 | Audit log entries for media changes, without file bytes | `vehicle_media` trigger | Done |
 | Running list of what you still need to do | `docs/DEVELOPER_STILL_TO_DO.md` | Done |
 

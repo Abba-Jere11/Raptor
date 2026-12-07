@@ -3,6 +3,7 @@ import type { InvoiceDocument, ReceiptDocument } from "@/lib/order-document";
 import { depositSchedule, moneyPosition, orderStepIndex, wireReady } from "@/lib/orders";
 import { renderInvoicePdf } from "@/lib/pdf/InvoicePdf";
 import { renderReceiptPdf } from "@/lib/pdf/ReceiptPdf";
+import { Document } from "mupdf";
 
 describe("moneyPosition", () => {
   it("computes paid-to-date, balance and shortfall in integer cents", () => {
@@ -55,6 +56,9 @@ const settings = {
   swift: null,
   bank_address: null,
   wire_notes: null,
+  zelle_email: "thedoubleraptor@gmail.com",
+  business_address: "3016 NE 140th St, Seattle, Washington 98125, USA",
+  correspondence_address: "101 Skyline Dr, Arlington, Wisconsin, USA",
 };
 
 const customer = {
@@ -76,6 +80,10 @@ const vehicle = {
   year: 2020,
   make: "Sample",
   model: "Model",
+  make_manual: false,
+  model_manual: false,
+  make_reference_id: null,
+  model_reference_id: null,
   trim: null,
   body: null,
   fuel: null,
@@ -161,6 +169,8 @@ describe("invoice and receipt PDFs", () => {
         id: "d",
         country: "Ghana",
         port: "Tema",
+        country_manual: false,
+        port_manual: false,
         status: "open",
         notes: null,
         methods: null,
@@ -240,6 +250,20 @@ describe("invoice and receipt PDFs", () => {
         issued_at: "2026-11-22T00:00:00.000Z",
         issued_to: "sample@example.com",
       },
+      payment: {
+        id: "p",
+        order_id: "o",
+        invoice_id: "i",
+        kind: "deposit",
+        amount_cents: 20_000_00,
+        received_on: "2026-11-22",
+        bank_reference: "WIRE-1",
+        funds_cleared_in_bank: true,
+        recorded_by: "staff",
+        recorded_at: "2026-11-22T00:00:00.000Z",
+        corrects_id: null,
+        created_at: "2026-11-22T00:00:00.000Z",
+      },
       customer,
       vehicle,
       settings,
@@ -247,5 +271,8 @@ describe("invoice and receipt PDFs", () => {
     const pdf = await renderReceiptPdf(doc);
     expect(Buffer.isBuffer(pdf)).toBe(true);
     expect(pdf.subarray(0, 5).toString("utf8")).toBe("%PDF-");
+    const text = Document.openDocument(pdf, "application/pdf").loadPage(0).toStructuredText("").asText();
+    expect(text).toContain("Payment category");
+    expect(text).not.toContain("Payment method");
   }, 60_000);
 });

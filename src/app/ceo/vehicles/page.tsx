@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PillButton } from "@/components/ui/Button";
 import { StatusChip } from "@/components/ui/Chip";
 import { DataTable } from "@/components/ui/Table";
 import { CeoShell } from "@/components/portal/CeoShell";
@@ -23,6 +24,13 @@ export default async function CeoVehiclesPage() {
 
   return (
     <CeoShell title="Vehicles" active="Vehicles" role={staff.role}>
+      {staff.role === "ceo" && (
+        <div className="mb-6">
+          <PillButton href={routes.ceo.vehicleNew} variant="primary" size="sm">
+            New listing
+          </PillButton>
+        </div>
+      )}
       <DataTable
         caption="Vehicles"
         rowKey={(r) => r.id}

@@ -10,7 +10,18 @@ export default async function PublicLayout({ children }: { children: React.React
     <div className="flex min-h-screen flex-col">
       <PublicHeader nav={chrome.nav} whatsapp={chrome.whatsapp} />
       <div className="flex-1">{children}</div>
-      <PublicFooter footer={chrome.footer} legalName={chrome.legalName} />
+      <PublicFooter
+        footer={chrome.footer}
+        legalName={chrome.legalName}
+        whatsapp={chrome.whatsapp}
+        phoneDisplay={chrome.phoneDisplay}
+        phoneTel={chrome.phoneTel}
+        businessAddress={chrome.businessAddress}
+        email={chrome.email}
+        instagramUrl={chrome.instagramUrl}
+        websiteUrl={chrome.websiteUrl}
+        tagline={chrome.tagline}
+      />
       <Reveal />
     </div>
   );

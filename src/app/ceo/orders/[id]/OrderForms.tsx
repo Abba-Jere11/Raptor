@@ -13,11 +13,14 @@ import {
   retryReceiptEmail,
   saveInvoice,
   sendInvoice,
+  sendOrderConfirmation,
+  sendOrderUpdate,
   setOrderStatus,
 } from "@/app/ceo/orders/actions";
 import { PillButton } from "@/components/ui/Button";
 import { Checkbox, Field, Select, TextArea, TextInput } from "@/components/ui/Field";
-import type { Invoice, OrderOverrideStep, Payment, PaymentKind } from "@/lib/db/types";
+import type { EmailTemplate, Invoice, OrderOverrideStep, Payment, PaymentKind } from "@/lib/db/types";
+import { renderEmail, type MergeValues, type VehicleEmailImage } from "@/lib/email/render";
 import { LATER_ORDER_STATUSES, ORDER_STATUS_LABEL, OVERRIDE_STEP_LABEL, PAYMENT_KIND_LABEL } from "@/lib/orders";
 
 function Message({ state }: { state: ActionState }) {
@@ -202,14 +205,54 @@ export function RecordPaymentForm({
   );
 }
 
-export function RetryReceiptEmail({ orderId, receiptId }: { orderId: string; receiptId: string }) {
+export function ReceiptEmailActions({
+  orderId,
+  receiptId,
+  sent,
+  templateAvailable,
+}: {
+  orderId: string;
+  receiptId: string;
+  sent: boolean;
+  templateAvailable: boolean;
+}) {
   const retry = useButtonAction(() => retryReceiptEmail(orderId, receiptId));
   return (
     <div className="grid gap-2">
-      <PillButton variant="outline" onClick={retry.run} disabled={retry.pending}>
-        Retry receipt email
-      </PillButton>
+      {sent ? (
+        <p className="text-sm text-success">Receipt email sent.</p>
+      ) : (
+        <PillButton variant="outline" onClick={retry.run} disabled={retry.pending || !templateAvailable}>
+          {retry.pending ? "Sending receipt email…" : "Send receipt email"}
+        </PillButton>
+      )}
+      {!sent && !templateAvailable && <p className="text-sm text-slate">The receipt email wording must be approved before sending.</p>}
       <Message state={retry.state} />
+    </div>
+  );
+}
+
+export function OrderConfirmationActions({
+  orderId,
+  sent,
+  templateAvailable,
+}: {
+  orderId: string;
+  sent: boolean;
+  templateAvailable: boolean;
+}) {
+  const action = useButtonAction(() => sendOrderConfirmation(orderId));
+  return (
+    <div className="grid gap-2">
+      {sent ? (
+        <p className="text-sm text-success">Order confirmation email sent.</p>
+      ) : (
+        <PillButton variant="primary" onClick={action.run} disabled={action.pending || !templateAvailable}>
+          {action.pending ? "Sending confirmation…" : "Send order confirmation"}
+        </PillButton>
+      )}
+      {!sent && !templateAvailable && <p className="text-sm text-slate">The order confirmation wording must be approved before sending.</p>}
+      <Message state={action.state} />
     </div>
   );
 }
@@ -331,6 +374,69 @@ export function OrderStatusForm({ orderId, current }: { orderId: string; current
       <div className="sm:col-span-2">
         <Message state={state} />
       </div>
+    </form>
+  );
+}
+
+export function OrderUpdateForm({
+  orderId,
+  template,
+  values,
+  siteUrl,
+  footer,
+  vehicleGalleryImages,
+}: {
+  orderId: string;
+  template: EmailTemplate | null;
+  values: MergeValues;
+  siteUrl: string;
+  footer: string;
+  vehicleGalleryImages: VehicleEmailImage[];
+}) {
+  const [state, action, pending] = useActionState(sendOrderUpdate.bind(null, orderId), {});
+  const [message, setMessage] = useState("");
+  const [showPreview, setShowPreview] = useState(false);
+  const preview = template
+    ? renderEmail(template, { ...values, update_message: message }, { siteUrl, footer, vehicleGalleryImages })
+    : null;
+  return (
+    <form action={action} className="grid gap-3">
+      <Field label="Customer update">
+        {(id) => (
+          <TextArea
+            id={id}
+            name="message"
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            required
+            minLength={8}
+            maxLength={2000}
+            placeholder="Share the relevant progress or next step."
+          />
+        )}
+      </Field>
+      <PillButton
+        type="button"
+        variant="outline"
+        disabled={!preview || message.trim().length < 8}
+        onClick={() => setShowPreview(true)}
+      >
+        Preview email
+      </PillButton>
+      <PillButton type="submit" variant="outline" disabled={pending || !template}>
+        Send branded update
+      </PillButton>
+      {!template && <p className="text-sm text-slate">The CEO must approve the order update template before it can be sent.</p>}
+      <Message state={state} />
+      {showPreview && preview && (
+        <div className="overflow-hidden rounded-panel border border-platinum bg-platinum/40">
+          <div className="border-b border-platinum px-4 py-3">
+            <p className="text-sm font-semibold">Email preview</p>
+            <p className="text-xs text-slate">Subject: {preview.subject}</p>
+          </div>
+          <iframe title="Order update email preview" srcDoc={preview.html} sandbox="" className="h-[560px] w-full border-0 bg-white" />
+        </div>
+      )}
     </form>
   );
 }

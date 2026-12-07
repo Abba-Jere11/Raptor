@@ -40,6 +40,7 @@ export function InventoryControls({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [panel, setPanel] = useState(false);
+  const [view, setView] = useState<"grid" | "list">("grid");
   const chips = filterChips(filters);
   const panelCount = chips.filter((chip) => chip.key !== "q").length;
 
@@ -49,17 +50,26 @@ export function InventoryControls({
 
   return (
     <>
-      <div className="sticky top-[72px] z-30 border-b border-platinum bg-white">
-        <div className="shell grid grid-cols-2 gap-3 py-3 md:flex md:items-center">
+      <div className="border-b border-platinum bg-canvas">
+        <div className="shell grid grid-cols-2 gap-2 py-4 lg:flex lg:items-center">
           <SearchField value={filters.q} onSearch={(q) => go({ ...filters, q })} />
+          <QuickSelect label="Make" value={filters.make} options={withCurrent(options.makes, filters.make)} onChange={(make) => go({ ...filters, make, model: "" })} />
+          <QuickSelect
+            label="Model"
+            value={filters.model}
+            options={withCurrent([...new Set(options.models.filter((item) => item.make === filters.make).map((item) => item.model))].sort(), filters.model)}
+            disabled={!filters.make}
+            onChange={(model) => go({ ...filters, model })}
+          />
+          <QuickSelect label="Body style" value={filters.body} options={withCurrent(options.bodies, filters.body)} onChange={(body) => go({ ...filters, body })} />
           <button
             type="button"
             onClick={() => setPanel(true)}
             aria-haspopup="dialog"
-            className="inline-flex h-12 items-center justify-center gap-2.5 rounded-full px-5 font-display text-[0.9375rem] font-semibold ring-1 ring-inset ring-silver transition-colors duration-150 hover:ring-charcoal"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-platinum bg-white px-3 text-sm font-medium hover:border-charcoal"
           >
             <FiltersIcon />
-            Filters
+            More filters
             {panelCount > 0 && (
               <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-charcoal px-1.5 text-xs text-white tabular">
                 <span className="sr-only">, </span>
@@ -68,12 +78,12 @@ export function InventoryControls({
               </span>
             )}
           </button>
-          <label className="relative inline-flex h-12 items-center rounded-full ring-1 ring-inset ring-silver transition-colors duration-150 focus-within:ring-charcoal hover:ring-charcoal">
-            <span className="pointer-events-none absolute left-5 text-sm text-slate">Sort</span>
+          <label className="relative col-span-2 inline-flex h-10 items-center rounded-sm border border-platinum bg-white lg:ml-auto lg:w-48 lg:shrink-0">
+            <span className="pointer-events-none absolute left-3 text-sm text-slate">Sort by:</span>
             <select
               value={filters.sort}
               onChange={(event) => go({ ...filters, sort: event.target.value as SortKey })}
-              className="h-full w-full cursor-pointer appearance-none rounded-full bg-transparent pl-[3.75rem] pr-11 font-display text-[0.9375rem] font-semibold text-charcoal focus:outline-none md:w-auto"
+              className="h-full w-full cursor-pointer appearance-none bg-transparent pl-[4.5rem] pr-9 text-sm font-medium text-charcoal focus:outline-none lg:w-auto"
             >
               {SORTS.map((sort) => (
                 <option key={sort} value={sort}>
@@ -81,15 +91,20 @@ export function InventoryControls({
                 </option>
               ))}
             </select>
-            <svg viewBox="0 0 16 16" className="pointer-events-none absolute right-5 h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <svg viewBox="0 0 16 16" className="pointer-events-none absolute right-3 h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </label>
         </div>
       </div>
 
+      <div className="shell lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6">
+        <aside aria-label="Inventory filters" className="hidden border-r border-platinum pr-5 pt-5 lg:block">
+          <DesktopFilters key={inventoryPath(filters)} filters={filters} options={options} onApply={go} />
+        </aside>
+        <div className="min-w-0">
       {chips.length > 0 && (
-        <div className="shell pt-5">
+        <div className="pt-5">
           <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
             {chips.map((chip) => (
               <li key={chip.key}>
@@ -115,29 +130,52 @@ export function InventoryControls({
         </div>
       )}
 
-      <div aria-busy={pending} className={cn("transition-opacity duration-150", pending && "opacity-60")}>
-        {children}
+      <div className="flex justify-end gap-1 pt-4" role="group" aria-label="View layout">
+        <button type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")} className={cn("flex h-9 w-9 items-center justify-center rounded-sm border text-sm", view === "grid" ? "border-crimson bg-crimson text-white" : "border-platinum bg-white text-charcoal")}>▦</button>
+        <button type="button" aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")} className={cn("flex h-9 w-9 items-center justify-center rounded-sm border text-sm", view === "list" ? "border-crimson bg-crimson text-white" : "border-platinum bg-white text-charcoal")}>☰</button>
+      </div>
+      <div aria-busy={pending} data-inventory-view={view} className={cn("transition-opacity duration-150", pending && "opacity-60")}>{children}</div>
+        </div>
       </div>
 
-      <FilterPanel
-        open={panel}
-        filters={filters}
-        options={options}
-        onClose={() => setPanel(false)}
-        onApply={(next) => {
-          setPanel(false);
-          go(next);
-        }}
-      />
+      {panel && (
+        <FilterPanel
+          open={panel}
+          filters={filters}
+          options={options}
+          onClose={() => setPanel(false)}
+          onApply={(next) => {
+            setPanel(false);
+            go(next);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function QuickSelect({ label, value, options, onChange, disabled }: { label: string; value: string; options: string[]; onChange: (value: string) => void; disabled?: boolean }) {
+  return (
+    <label className="relative min-w-0 lg:w-36 lg:shrink-0">
+      <span className="sr-only">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} className="h-10 w-full appearance-none rounded-sm border border-platinum bg-white pl-3 pr-8 text-sm text-charcoal disabled:opacity-50">
+        <option value="">{label}</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+      <svg viewBox="0 0 16 16" className="pointer-events-none absolute right-3 top-1/2 h-3 w-3 -translate-y-1/2" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M4 6l4 4 4-4" /></svg>
+    </label>
   );
 }
 
 function SearchField({ value, onSearch }: { value: string; onSearch: (q: string) => void }) {
   const [text, setText] = useState(value);
+  const [previousValue, setPreviousValue] = useState(value);
   const latest = useRef(onSearch);
-  latest.current = onSearch;
-  useEffect(() => setText(value), [value]);
+  if (previousValue !== value) {
+    setPreviousValue(value);
+    setText(value);
+  }
+  useEffect(() => { latest.current = onSearch; }, [onSearch]);
   useEffect(() => {
     const q = text.trim().replace(/\s+/g, " ");
     if (q === value) return;
@@ -148,16 +186,16 @@ function SearchField({ value, onSearch }: { value: string; onSearch: (q: string)
   return (
     <form
       role="search"
-      className="col-span-2 md:flex-1"
+      className="col-span-2 lg:min-w-0 lg:flex-1"
       onSubmit={(event) => {
         event.preventDefault();
         const q = text.trim().replace(/\s+/g, " ");
         if (q !== value) onSearch(q);
       }}
     >
-      <label className="relative flex h-12 items-center rounded-full bg-platinum transition-shadow duration-150 focus-within:ring-2 focus-within:ring-charcoal">
+      <label className="relative flex h-10 items-center rounded-sm border border-platinum bg-white transition-shadow duration-150 focus-within:ring-2 focus-within:ring-charcoal">
         <span className="sr-only">Search the collection</span>
-        <svg viewBox="0 0 20 20" className="pointer-events-none absolute left-5 h-[18px] w-[18px] text-charcoal" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+        <svg viewBox="0 0 20 20" className="pointer-events-none absolute left-3 h-[18px] w-[18px] text-charcoal" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
           <circle cx="9" cy="9" r="5.5" />
           <path d="M13.2 13.2L17 17" strokeLinecap="round" />
         </svg>
@@ -167,9 +205,23 @@ function SearchField({ value, onSearch }: { value: string; onSearch: (q: string)
           onChange={(event) => setText(event.target.value)}
           placeholder="Search make, model or trim"
           maxLength={80}
-          className="h-full w-full rounded-full bg-transparent pl-12 pr-5 text-[0.9375rem] text-charcoal placeholder:text-slate focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="h-full w-full bg-transparent pl-10 pr-3 text-sm text-charcoal placeholder:text-slate focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
       </label>
+    </form>
+  );
+}
+
+function DesktopFilters({ filters, options, onApply }: { filters: InventoryFilters; options: FilterOptions; onApply: (next: InventoryFilters) => void }) {
+  const [draft, setDraft] = useState(filters);
+  return (
+    <form onSubmit={(event) => { event.preventDefault(); onApply(draft); }}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-serif text-xl">Filters</h2>
+        <button type="button" onClick={() => { const next = { ...emptyFilters(), sort: filters.sort }; setDraft(next); onApply(next); }} className="text-xs font-semibold text-crimson hover:underline">Clear all filters</button>
+      </div>
+      <FilterFields draft={draft} setDraft={setDraft} options={options} />
+      <button type="submit" className="mt-4 h-10 w-full rounded-sm bg-crimson text-sm font-semibold text-white hover:bg-crimson-dark">Apply Filters <span aria-hidden>→</span></button>
     </form>
   );
 }
@@ -188,12 +240,6 @@ function FilterPanel({
   onApply: (next: InventoryFilters) => void;
 }) {
   const [draft, setDraft] = useState(filters);
-  useEffect(() => {
-    if (open) setDraft(filters);
-  }, [open, filters]);
-  const set = (patch: Partial<InventoryFilters>) => setDraft((current) => ({ ...current, ...patch }));
-  const models = draft.make ? [...new Set(options.models.filter((item) => item.make === draft.make).map((item) => item.model))].sort() : [];
-
   return (
     <Drawer
       open={open}
@@ -220,8 +266,24 @@ function FilterPanel({
           onApply(draft);
         }}
       >
-        <Group title="Vehicle">
-          <SelectField label="Make" value={draft.make} options={withCurrent(options.makes, draft.make)} onChange={(make) => set({ make, model: "" })} />
+        <FilterFields draft={draft} setDraft={setDraft} options={options} />
+        <button type="submit" className="sr-only">
+          Show vehicles
+        </button>
+      </form>
+    </Drawer>
+  );
+}
+
+function FilterFields({ draft, setDraft, options }: { draft: InventoryFilters; setDraft: React.Dispatch<React.SetStateAction<InventoryFilters>>; options: FilterOptions }) {
+  const set = (patch: Partial<InventoryFilters>) => setDraft((current) => ({ ...current, ...patch }));
+  const models = draft.make ? [...new Set(options.models.filter((item) => item.make === draft.make).map((item) => item.model))].sort() : [];
+  return (
+    <>
+        <Group title="Make" open>
+          <MakeOptions value={draft.make} options={withCurrent(options.makes, draft.make)} onChange={(make) => set({ make, model: "" })} />
+        </Group>
+        <Group title="Model">
           <SelectField
             label="Model"
             value={draft.model}
@@ -230,6 +292,8 @@ function FilterPanel({
             placeholder={draft.make ? "Any model" : "Choose a make first"}
             onChange={(model) => set({ model })}
           />
+        </Group>
+        <Group title="Body and colour">
           <OptionChips label="Body" value={draft.body} options={withCurrent(options.bodies, draft.body)} onChange={(body) => set({ body })} />
           <SelectField label="Colour" value={draft.colour} options={withCurrent(options.colours, draft.colour)} onChange={(colour) => set({ colour })} />
         </Group>
@@ -258,20 +322,38 @@ function FilterPanel({
           <Toggle label="Export-ready only" checked={draft.exportReady} onChange={(exportReady) => set({ exportReady })} />
           <Toggle label="Saved on this device only" checked={draft.saved} onChange={(saved) => set({ saved })} />
         </Group>
-        <button type="submit" className="sr-only">
-          Show vehicles
-        </button>
-      </form>
-    </Drawer>
+    </>
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function MakeOptions({ value, options, onChange }: { value: string; options: string[]; onChange: (value: string) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const first = options.slice(0, 6);
+  const visible = expanded || !value || first.includes(value) ? (expanded ? options : first) : [...first, value];
   return (
-    <section className="border-b border-platinum py-6 first:pt-1 last:border-b-0">
-      <h3 className="font-display text-base font-semibold">{title}</h3>
-      <div className="mt-4 flex flex-col gap-5">{children}</div>
-    </section>
+    <fieldset>
+      <legend className="sr-only">Choose one make</legend>
+      <div className="flex flex-col gap-2">
+        {visible.map((make) => (
+          <label key={make} className="flex cursor-pointer items-start gap-2 text-sm text-charcoal">
+            <input type="checkbox" checked={value === make} onChange={() => onChange(value === make ? "" : make)} className="mt-0.5 h-4 w-4 accent-crimson" />
+            <span>{make}</span>
+          </label>
+        ))}
+      </div>
+      {options.length > 6 && (
+        <button type="button" onClick={() => setExpanded(!expanded)} className="mt-3 text-xs font-semibold text-crimson hover:underline">{expanded ? "Show less" : "Show more"}</button>
+      )}
+    </fieldset>
+  );
+}
+
+function Group({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
+  return (
+    <details open={open || undefined} className="group border-b border-platinum py-3 last:border-b-0">
+      <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">{title}<span aria-hidden className="text-slate group-open:rotate-180">⌄</span></summary>
+      <div className="mt-3 flex flex-col gap-4">{children}</div>
+    </details>
   );
 }
 
@@ -299,7 +381,7 @@ function SelectField({
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
-          className="h-12 w-full cursor-pointer appearance-none rounded-xl bg-white pl-4 pr-10 text-[0.9375rem] text-charcoal ring-1 ring-inset ring-silver focus:outline-none focus:ring-2 focus:ring-charcoal disabled:cursor-not-allowed disabled:bg-platinum"
+          className="h-10 w-full cursor-pointer appearance-none rounded-sm bg-white pl-3 pr-8 text-sm text-charcoal ring-1 ring-inset ring-silver focus:outline-none focus:ring-2 focus:ring-charcoal disabled:cursor-not-allowed disabled:bg-platinum"
         >
           <option value="">{placeholder ?? `Any ${label.toLowerCase()}`}</option>
           {options.map((option) => (
@@ -343,7 +425,7 @@ function OptionChips({
               aria-pressed={active}
               onClick={() => onChange(active ? "" : option)}
               className={cn(
-                "inline-flex h-10 items-center rounded-full px-4 text-sm font-medium transition-colors duration-150",
+                "inline-flex min-h-9 items-center rounded-sm px-3 text-sm font-medium transition-colors duration-150",
                 active ? "bg-charcoal text-white" : "bg-white text-charcoal ring-1 ring-inset ring-silver hover:ring-charcoal",
               )}
             >
@@ -381,7 +463,7 @@ function RangeField({
             inputMode={decimal ? "decimal" : "numeric"}
             placeholder="From"
             onChange={(event) => onChange(clean(event.target.value), max)}
-            className="h-12 w-full rounded-xl bg-white px-4 text-[0.9375rem] text-charcoal ring-1 ring-inset ring-silver tabular placeholder:text-slate focus:outline-none focus:ring-2 focus:ring-charcoal"
+            className="h-10 w-full rounded-sm bg-white px-3 text-sm text-charcoal ring-1 ring-inset ring-silver tabular placeholder:text-slate focus:outline-none focus:ring-2 focus:ring-charcoal"
           />
         </label>
         <label className="block">
@@ -391,7 +473,7 @@ function RangeField({
             inputMode={decimal ? "decimal" : "numeric"}
             placeholder="To"
             onChange={(event) => onChange(min, clean(event.target.value))}
-            className="h-12 w-full rounded-xl bg-white px-4 text-[0.9375rem] text-charcoal ring-1 ring-inset ring-silver tabular placeholder:text-slate focus:outline-none focus:ring-2 focus:ring-charcoal"
+            className="h-10 w-full rounded-sm bg-white px-3 text-sm text-charcoal ring-1 ring-inset ring-silver tabular placeholder:text-slate focus:outline-none focus:ring-2 focus:ring-charcoal"
           />
         </label>
       </div>

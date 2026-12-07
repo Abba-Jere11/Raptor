@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { mediaFileUrl } from "@/lib/media/files";
 
@@ -23,12 +26,32 @@ export function VehiclePhoto({
   className?: string;
   placeholderSize?: "sm" | "md" | "lg";
 }) {
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [failedMediaId, setFailedMediaId] = useState<string | null>(null);
+  const failed = mediaId !== null && failedMediaId === mediaId;
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image || !mediaId) return;
+    const fail = () => {
+      image.style.display = "none";
+      setFailedMediaId(mediaId);
+    };
+    image.addEventListener("error", fail);
+    const frame = requestAnimationFrame(() => {
+      if (image.complete && image.naturalWidth === 0) fail();
+    });
+    return () => {
+      image.removeEventListener("error", fail);
+      cancelAnimationFrame(frame);
+    };
+  }, [mediaId]);
   return (
     <div className={cn("relative overflow-hidden", !mediaId && "ring-1 ring-inset ring-silver", className)}>
-      {mediaId ? (
+      {mediaId && !failed ? (
         // The file route checks publication before it sends bytes. next/image is not used for that route.
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={imageRef}
           src={mediaFileUrl(mediaId, "thumb")}
           srcSet={`${mediaFileUrl(mediaId, "thumb")} 480w, ${mediaFileUrl(mediaId, "gallery")} 1600w`}
           sizes={sizes}
@@ -38,7 +61,7 @@ export function VehiclePhoto({
           className={cn("absolute inset-0 h-full w-full object-cover", zoom && "transition-transform duration-[400ms] ease-out group-hover:scale-[1.02]")}
         />
       ) : (
-        <div aria-hidden className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
           <span className={cn("font-semibold uppercase tracking-[0.16em] text-charcoal", placeholderSize === "sm" ? "text-[0.625rem]" : "text-xs")}>{make}</span>
           {model && (
             <span
@@ -50,7 +73,7 @@ export function VehiclePhoto({
               {model}
             </span>
           )}
-          {placeholderSize !== "sm" && <span className="mt-3 text-xs text-charcoal">No photos yet.</span>}
+          {placeholderSize !== "sm" && <span className="mt-3 text-xs text-charcoal">{failed ? "Photograph temporarily unavailable." : "No photos yet."}</span>}
         </div>
       )}
     </div>

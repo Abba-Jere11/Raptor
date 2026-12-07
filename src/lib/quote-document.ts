@@ -1,3 +1,4 @@
+import { loadVehicleCoverBuffer } from "@/lib/media/cover";
 import type { QuoteDocument } from "@/lib/quotes";
 import { quoteTotals } from "@/lib/quotes";
 import type { createClient } from "@/lib/supabase/server";
@@ -23,6 +24,7 @@ export async function loadQuoteDocument(supabase: Client, id: string): Promise<Q
     supabase.from("public_site_settings").select("legal_name, licence, city").maybeSingle(),
   ]);
   if (!customer || !vehicle) return null;
+  const vehicleImage = await loadVehicleCoverBuffer(vehicle.id);
   return {
     quote,
     lines: lines ?? [],
@@ -32,5 +34,6 @@ export async function loadQuoteDocument(supabase: Client, id: string): Promise<Q
     destination: destination ?? null,
     settings: { legal_name: settings?.legal_name ?? null, licence: settings?.licence ?? null, city: settings?.city ?? null },
     totals: quoteTotals(lines ?? [], local ?? []),
+    vehicleImage,
   };
 }

@@ -6,7 +6,7 @@ import { Field, TextArea, TextInput } from "@/components/ui/Field";
 import type { ActionState } from "@/app/ceo/actions";
 import { approveTemplate, saveTemplateDraft, testSendTemplate } from "@/app/ceo/templates/actions";
 import type { EmailTemplate } from "@/lib/db/types";
-import { SAMPLE_VALUES, renderEmail } from "@/lib/email/render";
+import { renderEmail, type MergeValues, type VehicleEmailImage } from "@/lib/email/render";
 
 function Message({ state }: { state: ActionState }) {
   if (state.error) return <p className="text-sm text-crimson" role="alert">{state.error}</p>;
@@ -19,11 +19,15 @@ export function TemplateEditor({
   fields,
   siteUrl,
   canEdit,
+  previewValues,
+  previewVehicleGalleryImages,
 }: {
   template: EmailTemplate;
   fields: string[];
   siteUrl: string;
   canEdit: boolean;
+  previewValues: MergeValues;
+  previewVehicleGalleryImages: VehicleEmailImage[];
 }) {
   const [draft, setDraft] = useState({
     subject: template.subject,
@@ -44,8 +48,13 @@ export function TemplateEditor({
 
   const preview = renderEmail(
     { ...template, ...draft, eyebrow: draft.eyebrow || null, button_label: draft.button_label || null },
-    SAMPLE_VALUES,
-    { siteUrl, buttonUrl: draft.button_label ? siteUrl : null, footer: "Raptors Auto Group · Footer filled in from Website settings when sent." },
+    previewValues,
+    {
+      siteUrl,
+      buttonUrl: draft.button_label ? siteUrl : null,
+      footer: "Raptors Auto Group · Footer filled in from Website settings when sent.",
+      vehicleGalleryImages: previewVehicleGalleryImages,
+    },
   );
   const set = (name: keyof typeof draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setDraft((d) => ({ ...d, [name]: e.target.value }));

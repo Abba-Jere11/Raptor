@@ -12,15 +12,21 @@ import {
   InvoiceForm,
   MoneyApprovalForm,
   NewInvoiceVersion,
+  OrderConfirmationActions,
   OrderStatusForm,
   OverrideForm,
+  OrderUpdateForm,
   RecordPaymentForm,
+  ReceiptEmailActions,
   RetryInvoiceEmail,
-  RetryReceiptEmail,
 } from "@/app/ceo/orders/[id]/OrderForms";
 import { requireStaff } from "@/lib/auth";
+import { currentTemplate, customerEmailFooter, customerPaymentDetails } from "@/lib/email/send";
+import { renderEmail } from "@/lib/email/render";
+import { env } from "@/lib/env";
 import { formatDate, formatMoney } from "@/lib/format";
 import { loadInvoiceDocument } from "@/lib/order-document";
+import { loadVehicleEmailImages } from "@/lib/media/cover";
 import { INVOICE_STATUS_LABEL, ORDER_STATUS_LABEL, ORDER_STEPS, OVERRIDE_STEP_LABEL, PAYMENT_KIND_LABEL, moneyPosition, orderStepIndex, wireReady } from "@/lib/orders";
 import { destinationLabel, vehicleTitle } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
@@ -38,7 +44,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!order) notFound();
 
   const canMoney = staff.role === "ceo" || staff.role === "finance";
-  const [{ data: invoices }, { data: customer }, { data: vehicle }, { data: destination }, { data: receipts }, { data: overrides }, { data: reservation }, { data: settings }, { data: payments }, { data: emails }] =
+  const [{ data: invoices }, { data: customer }, { data: vehicle }, { data: destination }, { data: receipts }, { data: overrides }, { data: reservation }, { data: settings }, { data: payments }, { data: emails }, { data: communications }, { data: quote }] =
     await Promise.all([
       supabase.from("invoices").select("*").eq("order_id", id).order("created_at", { ascending: false }),
       supabase.from("customers").select("*").eq("id", order.customer_id).maybeSingle(),
@@ -50,21 +56,119 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       supabase.from("site_settings").select("*").eq("singleton", true).maybeSingle(),
       canMoney ? supabase.from("payments").select("*").eq("order_id", id).order("recorded_at", { ascending: false }) : Promise.resolve({ data: [] as never[] }),
       canMoney ? supabase.from("notification_log").select("*").eq("order_id", id).order("at", { ascending: false }) : Promise.resolve({ data: [] }),
+      canMoney ? supabase.from("customer_communications").select("*").eq("order_id", id).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+      supabase.from("quotes").select("number").eq("id", order.quote_id).maybeSingle(),
     ]);
   if (!customer || !vehicle) notFound();
 
   const invoice = (invoices ?? [])[0];
   const invoiceDoc = invoice ? await loadInvoiceDocument(supabase, invoice.id) : null;
+  const [vehicleImages, emailFooter, orderUpdateTemplate, invoiceTemplate, orderConfirmationTemplate, paymentReceivedTemplate, paidInFullTemplate] = await Promise.all([
+    loadVehicleEmailImages(vehicle.id, env.siteUrl),
+    customerEmailFooter(),
+    staff.role === "ceo" || staff.role === "sales" ? currentTemplate("order_status_update", "customer") : Promise.resolve(null),
+    staff.role === "ceo" ? currentTemplate("invoice_sent", "customer") : Promise.resolve(null),
+    staff.role === "ceo" ? currentTemplate("order_confirmation", "customer") : Promise.resolve(null),
+    canMoney ? currentTemplate("payment_received", "customer") : Promise.resolve(null),
+    canMoney ? currentTemplate("paid_in_full", "customer") : Promise.resolve(null),
+  ]);
   const position = moneyPosition(order.paid_cents, order.total_cents, order.deposit_cents);
   const invoiceSent = invoice?.status === "sent";
   const draft = invoice && (invoice.status === "draft" || invoice.status === "previewed");
   const previewed = invoice?.status === "previewed" && invoice.previewed_revision === invoice.revision;
   const bankReady = settings ? wireReady(settings) : false;
-  const sendBlocked = !bankReady ? "Fill the bank details in Website content before this invoice can be sent." : null;
+  const sendBlocked = !bankReady
+    ? "Fill the bank details in Website content before this invoice can be sent."
+    : !invoiceTemplate
+      ? "The invoice email wording is not approved yet. Approve it in Email templates before sending."
+      : null;
   const lastInvoiceEmail = (emails ?? []).find((e) => e.template_key === "invoice_sent");
   const needsInvoiceRetry = staff.role === "ceo" && invoiceSent && (!invoice?.pdf_path || !lastInvoiceEmail || lastInvoiceEmail.status !== "sent");
   const today = new Date().toISOString().slice(0, 10);
   const unlocked = order.status === "paid_in_full" || ["preparing_documents", "export_in_progress", "shipped", "arrived", "closed"].includes(order.status);
+  const invoiceEmail =
+    invoiceTemplate && invoiceDoc && previewed
+      ? renderEmail(
+          invoiceTemplate,
+          {
+            customer_name: customer.name,
+            invoice_number: invoiceDoc.invoice.number ?? "Invoice number assigned on send",
+            vehicle_title: vehicleTitle(vehicle),
+            vehicle_reference: vehicle.stock_number,
+            vehicle_price: formatMoney({ cents: vehicle.price_cents, currency: vehicle.currency }),
+            vehicle_status: vehicle.status,
+            vehicle_url: `${env.siteUrl.replace(/\/$/, "")}${routes.vehicle(vehicle.slug)}`,
+            vehicle_image_url: vehicleImages.primary?.url ?? null,
+            destination: destinationLabel(destination),
+            invoice_total: money(invoiceDoc.invoice.total_cents),
+            payment_ref: invoiceDoc.invoice.payment_ref ?? "",
+            deposit_line: invoiceDoc.invoice.deposit_cents === 0
+              ? `Pay in full: ${money(invoiceDoc.invoice.total_cents)}.`
+              : `Deposit due${invoiceDoc.invoice.deposit_due ? ` ${formatDate(invoiceDoc.invoice.deposit_due)}` : ""}: ${money(invoiceDoc.invoice.deposit_cents)}. Balance after deposit: ${money(invoiceDoc.invoice.total_cents - invoiceDoc.invoice.deposit_cents)}.`,
+          },
+          {
+            siteUrl: env.siteUrl,
+            footer: emailFooter,
+            paymentDetails: customerPaymentDetails(),
+            vehicleGalleryImages: vehicleImages.additional,
+          },
+        )
+      : null;
+  const orderConfirmationEmail = orderConfirmationTemplate
+    ? renderEmail(
+        orderConfirmationTemplate,
+        {
+          customer_name: customer.name,
+          order_reference: order.reference ?? "Raptors order",
+          quote_number: quote?.number ?? "Quotation",
+          vehicle_title: vehicleTitle(vehicle),
+          vehicle_reference: vehicle.stock_number,
+          vehicle_price: formatMoney({ cents: vehicle.price_cents, currency: vehicle.currency }),
+          vehicle_status: vehicle.status,
+          vehicle_url: `${env.siteUrl.replace(/\/$/, "")}${routes.vehicle(vehicle.slug)}`,
+          vehicle_image_url: vehicleImages.primary?.url ?? null,
+        },
+        { siteUrl: env.siteUrl, footer: emailFooter, vehicleGalleryImages: vehicleImages.additional },
+      )
+    : null;
+  const orderConfirmationSent = (communications ?? []).some(
+    (communication) => communication.idempotency_key === `template:order_confirmation:${order.id}` && communication.status === "sent",
+  );
+  const receiptPreviews = (receipts ?? []).map((receipt) => {
+    const key = receipt.paid_in_full ? "paid_in_full" : "payment_received";
+    const template = receipt.paid_in_full ? paidInFullTemplate : paymentReceivedTemplate;
+    const communicationKey = `template:${key}:${receipt.id}`;
+    const sent = (communications ?? []).some(
+      (communication) => communication.idempotency_key === communicationKey && communication.status === "sent",
+    );
+    const email = template
+      ? renderEmail(
+          template,
+          {
+            customer_name: customer.name,
+            receipt_number: receipt.number,
+            order_reference: order.reference ?? "",
+            payment_ref: order.payment_ref ?? "",
+            amount: money(receipt.amount_cents),
+            paid_to_date: money(receipt.paid_to_date_cents),
+            balance: money(receipt.balance_cents),
+            vehicle_title: vehicleTitle(vehicle),
+            vehicle_reference: vehicle.stock_number,
+            vehicle_price: formatMoney({ cents: vehicle.price_cents, currency: vehicle.currency }),
+            vehicle_status: vehicle.status,
+            vehicle_url: `${env.siteUrl.replace(/\/$/, "")}${routes.vehicle(vehicle.slug)}`,
+            vehicle_image_url: vehicleImages.primary?.url ?? null,
+          },
+          {
+            siteUrl: env.siteUrl,
+            footer: emailFooter,
+            paymentDetails: customerPaymentDetails(),
+            vehicleGalleryImages: vehicleImages.additional,
+          },
+        )
+      : null;
+    return { receipt, key, email, sent, templateAvailable: Boolean(template) };
+  });
 
   return (
     <CeoShell
@@ -123,11 +227,39 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   sendBlocked={sendBlocked}
                 />
               </div>
+              {invoiceEmail && (
+                <div className="mt-6 overflow-hidden rounded-panel border border-platinum">
+                  <div className="border-b border-platinum px-4 py-3">
+                    <h3 className="text-sm font-semibold">Invoice email preview</h3>
+                    <p className="text-xs text-slate">To {customer.email} · Subject: {invoiceEmail.subject}</p>
+                  </div>
+                  <iframe title="Invoice email preview" srcDoc={invoiceEmail.html} sandbox="" className="h-[620px] w-full bg-white" />
+                </div>
+              )}
               <p className="mt-4">
                 <Link href={`${routes.ceo.order(id)}/invoice/pdf`} className="text-sm font-semibold underline underline-offset-4">
                   Open invoice PDF
                 </Link>
               </p>
+            </Card>
+          )}
+
+          {staff.role === "ceo" && order.status !== "cancelled" && !orderConfirmationSent && (
+            <Card className="p-6">
+              <h2 className="mb-1 font-display text-base font-semibold">Order confirmation email</h2>
+              <p className="mb-4 text-sm text-slate">Review the message and vehicle photo before sending it to {customer.email}.</p>
+              {orderConfirmationEmail ? (
+                <div className="mb-4 overflow-hidden rounded-panel border border-platinum">
+                  <div className="border-b border-platinum px-4 py-3">
+                    <h3 className="text-sm font-semibold">Email preview</h3>
+                    <p className="text-xs text-slate">To {customer.email} · Subject: {orderConfirmationEmail.subject}</p>
+                  </div>
+                  <iframe title="Order confirmation email preview" srcDoc={orderConfirmationEmail.html} sandbox="" className="h-[560px] w-full bg-white" />
+                </div>
+              ) : (
+                <p className="mb-4 text-sm text-slate">The CEO must approve the order confirmation template before it can be sent.</p>
+              )}
+              <OrderConfirmationActions orderId={id} sent={false} templateAvailable={Boolean(orderConfirmationTemplate)} />
             </Card>
           )}
 
@@ -171,24 +303,65 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <Card className="p-6">
               <h2 className="mb-3 font-display text-base font-semibold">Receipts</h2>
               <ul className="grid gap-3">
-                {(receipts ?? []).map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-platinum pb-3 last:border-0">
-                    <div>
-                      <p className="font-mono text-sm font-semibold">{r.number}</p>
-                      <p className="text-sm text-slate">
-                        {money(r.amount_cents)} · paid to date {money(r.paid_to_date_cents)} · balance {money(r.balance_cents)}
-                        {r.paid_in_full ? " · paid in full" : ""}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-2">
-                      <Link href={`${routes.ceo.order(id)}/receipts/${r.id}/pdf`} className="text-sm font-semibold underline underline-offset-4">
+                {receiptPreviews.map(({ receipt, email, sent, templateAvailable }) => (
+                  <li key={receipt.id} className="grid gap-3 border-b border-platinum pb-4 last:border-0 last:pb-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-mono text-sm font-semibold">{receipt.number}</p>
+                        <p className="text-sm text-slate">
+                          {money(receipt.amount_cents)} · paid to date {money(receipt.paid_to_date_cents)} · balance {money(receipt.balance_cents)}
+                          {receipt.paid_in_full ? " · paid in full" : ""}
+                        </p>
+                      </div>
+                      <Link href={`${routes.ceo.order(id)}/receipts/${receipt.id}/pdf`} className="text-sm font-semibold underline underline-offset-4">
                         Open PDF
                       </Link>
-                      {canMoney && !r.pdf_path && <RetryReceiptEmail orderId={id} receiptId={r.id} />}
                     </div>
+                    {canMoney && email && (
+                      <div className="overflow-hidden rounded-panel border border-platinum">
+                        <div className="border-b border-platinum px-4 py-3">
+                          <h3 className="text-sm font-semibold">Receipt email preview</h3>
+                          <p className="text-xs text-slate">To {customer.email} · Subject: {email.subject}</p>
+                        </div>
+                        <iframe title={`Receipt email preview ${receipt.number}`} srcDoc={email.html} sandbox="" className="h-[560px] w-full bg-white" />
+                      </div>
+                    )}
+                    {canMoney && <ReceiptEmailActions orderId={id} receiptId={receipt.id} sent={sent} templateAvailable={templateAvailable} />}
                   </li>
                 ))}
               </ul>
+            </Card>
+          )}
+
+          {canMoney && (
+            <Card className="p-6">
+              <h2 className="mb-3 font-display text-base font-semibold">Customer communication</h2>
+              {(communications ?? []).length === 0 ? (
+                <p className="text-sm text-slate">No order or payment emails have been recorded.</p>
+              ) : (
+                <ul className="divide-y divide-platinum">
+                  {(communications ?? []).map((communication) => (
+                    <li key={communication.id} className="py-3">
+                      <details>
+                        <summary className="cursor-pointer list-none">
+                          <p className="flex flex-wrap items-center gap-2">
+                            <Chip tone={communication.status === "sent" ? "success" : communication.status === "failed" ? "brand" : "warning"}>
+                              {communication.status === "sent" ? "Sent" : communication.status === "failed" ? "Failed" : "Pending"}
+                            </Chip>
+                            <Chip tone="outline">{communication.kind.replaceAll("_", " ")}</Chip>
+                            <span className="text-sm font-medium">{communication.subject}</span>
+                          </p>
+                          <p className="mt-1 text-xs text-slate">
+                            To {communication.to_email} · {communication.sent_at ? formatDate(communication.sent_at) : formatDate(communication.created_at)}
+                          </p>
+                        </summary>
+                        <p className="mt-3 whitespace-pre-wrap text-sm">{communication.text_body}</p>
+                        {communication.error && <p className="mt-2 text-xs text-crimson">{communication.error}</p>}
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Card>
           )}
 
@@ -251,6 +424,30 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               </div>
             )}
           </Card>
+          {order.status !== "cancelled" && (staff.role === "ceo" || staff.role === "sales") && (
+            <Card className="p-6">
+              <h2 className="mb-3 font-display text-base font-semibold">Send order update</h2>
+              <p className="mb-4 text-sm text-slate">Send a relevant progress update using the approved Raptors email template.</p>
+              <OrderUpdateForm
+                orderId={id}
+                template={orderUpdateTemplate}
+                siteUrl={env.siteUrl}
+                footer={emailFooter}
+                vehicleGalleryImages={vehicleImages.additional}
+                values={{
+                  customer_name: customer.name,
+                  order_reference: order.reference ?? "Raptors order",
+                  order_status: ORDER_STATUS_LABEL[order.status],
+                  vehicle_title: vehicleTitle(vehicle),
+                  vehicle_reference: vehicle.stock_number,
+                  vehicle_price: formatMoney({ cents: vehicle.price_cents, currency: vehicle.currency }),
+                  vehicle_status: vehicle.status,
+                  vehicle_url: `${env.siteUrl.replace(/\/$/, "")}${routes.vehicle(vehicle.slug)}`,
+                  vehicle_image_url: vehicleImages.primary?.url ?? null,
+                }}
+              />
+            </Card>
+          )}
           {invoiceDoc && (
             <Card className="p-6">
               <h2 className="mb-3 font-display text-base font-semibold">Payable lines</h2>

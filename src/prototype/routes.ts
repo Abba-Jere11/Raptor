@@ -7,7 +7,6 @@ export const routes = {
     home: `${P}/site`,
     inventory: `${P}/site/inventory`,
     vehicle: (slug: string) => `${P}/site/inventory/${slug}`,
-    request: `${P}/site/request-a-vehicle`,
     requestPage: (id: string) => `${P}/site/request/${id}`,
     guides: `${P}/site/guides`,
     guide: (slug: string) => `${P}/site/guides/${slug}`,

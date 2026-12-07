@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { AdminShell } from "@/components/portal/AdminShell";
 import { AddRateForm, DestinationDetailsForm, RateList } from "@/components/portal/DestinationRateForms";
 import { requireStaff } from "@/lib/auth";
+import { loadActiveReferences } from "@/lib/reference-queries";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,6 +22,7 @@ export default async function AdminDestinationPage({ params }: Props) {
     supabase.from("destination_rates").select("*").eq("destination_id", id).order("valid_from", { ascending: false }),
   ]);
   if (!destination) notFound();
+  const references = await loadActiveReferences(["country", "port"]);
 
   return (
     <AdminShell title={`${destination.port}, ${destination.country}`} active="Destinations">
@@ -43,7 +45,7 @@ export default async function AdminDestinationPage({ params }: Props) {
           </Card>
           <Card className="p-6">
             <h2 className="mb-4 font-display text-base font-semibold">Port details</h2>
-            <DestinationDetailsForm destination={destination} canSetStatus={false} />
+            <DestinationDetailsForm destination={destination} canSetStatus={false} references={references} />
           </Card>
         </div>
       </div>

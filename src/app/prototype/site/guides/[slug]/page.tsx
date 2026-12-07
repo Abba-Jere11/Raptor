@@ -49,7 +49,7 @@ export default async function GuidePage({ params }: Props) {
         </p>
       </div>
       <div className="mt-10">
-        <PillButton href={routes.site.request} variant="primary">
+        <PillButton href="/#enquiry" variant="primary">
           Request a vehicle
         </PillButton>
       </div>

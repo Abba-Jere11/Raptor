@@ -26,6 +26,38 @@ async function axe(page: Page) {
   expect(summary, summary.join("\n")).toEqual([]);
 }
 
+test("homepage enquiry types retain their existing form fields on desktop and mobile", async ({ page }) => {
+  await page.goto("/#enquiry");
+  const section = page.locator("#enquiry");
+  const form = section.locator("form");
+  await expect(section.getByRole("button", { name: "Send enquiry" })).toBeEnabled({ timeout: 30_000 });
+  await expect(section.getByRole("button", { name: /General Enquiry/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(form.locator('[name="subject"]')).toHaveValue("General enquiry");
+
+  await section.getByRole("button", { name: /Vehicle Sourcing Request/ }).click();
+  await expect(form.locator('[name="subject"]')).toHaveValue("Vehicle sourcing request");
+  await expect(form.locator('[name="sourcing_request"]')).toHaveValue("1");
+  await expect(section.getByRole("heading", { name: "WHAT VEHICLE ARE YOU LOOKING FOR?" })).toBeVisible();
+  await expect(section.getByLabel("Make", { exact: true })).toBeVisible();
+  await expect(section.getByLabel("Model", { exact: true })).toBeVisible();
+  await expect(section.getByLabel("Country", { exact: true })).toBeVisible();
+  await expect(section.getByLabel("Port", { exact: true })).toBeDisabled();
+
+  await section.getByRole("button", { name: /Vehicle Enquiry/ }).click();
+  await expect(form.locator('[name="subject"]')).toHaveValue("Existing inventory enquiry");
+  await expect(section.getByLabel("Vehicle of interest")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Send enquiry" })).toBeDisabled();
+
+  await section.getByRole("button", { name: /Quote Request/ }).click();
+  await expect(form.locator('[name="kind"]')).toHaveValue("quote_request");
+  await expect(section.getByRole("heading", { name: "YOUR QUOTATION DETAILS" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Request quotation" })).toBeDisabled();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(section.getByLabel("Destination country")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test("homepage, a published guide, featured approval, sold privacy and the phone header", async ({ page }) => {
   test.setTimeout(180_000);
   const admin = await apiSignIn(TEST.admin.email, TEST.admin.password, TEST.admin.totp);
@@ -45,21 +77,18 @@ test("homepage, a published guide, featured approval, sold privacy and the phone
   const standIns = await page.getByRole("img", { name: "Stand-in image. This is not a vehicle in stock." }).count();
   expect(standIns).toBeGreaterThan(0);
   await expect(page.getByText("STAND-IN", { exact: true })).toHaveCount(standIns);
-  await expect(page.getByText("Manheim", { exact: true })).toBeVisible();
-  await expect(page.getByText("OpenLane", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Don't see what you like/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Ask about a vehicle/i })).toBeVisible();
   await expect(page.getByText("[Licence no.]")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Explore Collection" }).first()).toBeVisible();
 
   const created = await admin
     .from("vehicles")
-    .insert({ vin: uniqueVin(), year: 2017, make, model: "Featured", price_cents: 4100000, mileage: 8000, location: "Austin, TX" })
+    .insert({ vin: uniqueVin(), year: 2017, make, model: "Featured", price_cents: 4100000, mileage: 8000, location: "Austin, TX", status: "available" })
     .select("id")
     .single();
   expect(created.error).toBeNull();
   const vehicleId = created.data!.id;
-  expect((await admin.from("vehicles").update({ status: "submitted" }).eq("id", vehicleId)).error).toBeNull();
-  expect((await ceo.rpc("approve_vehicle", { p_id: vehicleId })).error).toBeNull();
-  expect((await admin.from("vehicles").update({ status: "available" }).eq("id", vehicleId)).error).toBeNull();
   expect((await admin.rpc("propose_featured", { p_vehicle_id: vehicleId })).error).toBeNull();
   await page.goto("/");
   await expect(page.getByRole("link", { name: `Featured vehicle, 2017 ${make} Featured` })).toHaveCount(0);
@@ -73,12 +102,9 @@ test("homepage, a published guide, featured approval, sold privacy and the phone
 
   const hidden = await admin
     .from("vehicles")
-    .insert({ vin: uniqueVin(), year: 2013, make, model: "Declined", price_cents: 1800000, mileage: 30000, location: "Dallas, TX" })
+    .insert({ vin: uniqueVin(), year: 2013, make, model: "Declined", price_cents: 1800000, mileage: 30000, location: "Dallas, TX", status: "available" })
     .select("id")
     .single();
-  expect((await admin.from("vehicles").update({ status: "submitted" }).eq("id", hidden.data!.id)).error).toBeNull();
-  expect((await ceo.rpc("approve_vehicle", { p_id: hidden.data!.id })).error).toBeNull();
-  expect((await admin.from("vehicles").update({ status: "available" }).eq("id", hidden.data!.id)).error).toBeNull();
   expect((await admin.rpc("propose_featured", { p_vehicle_id: hidden.data!.id })).error).toBeNull();
   const hiddenRequest = await ceo.from("approval_requests").select("id").eq("type", "featured_selection").eq("vehicle_id", hidden.data!.id).eq("status", "pending").single();
   expect((await ceo.rpc("decline_approval", { p_id: hiddenRequest.data!.id, p_reason: "Not this one." })).error).toBeNull();
@@ -87,12 +113,9 @@ test("homepage, a published guide, featured approval, sold privacy and the phone
 
   const sold = await admin
     .from("vehicles")
-    .insert({ vin: uniqueVin(), year: 2027, make, model: "Soldcard", price_cents: 2200000, mileage: 20000, location: "Houston, TX" })
+    .insert({ vin: uniqueVin(), year: 2027, make, model: "Soldcard", price_cents: 2200000, mileage: 20000, location: "Houston, TX", status: "available" })
     .select("id")
     .single();
-  expect((await admin.from("vehicles").update({ status: "submitted" }).eq("id", sold.data!.id)).error).toBeNull();
-  expect((await ceo.rpc("approve_vehicle", { p_id: sold.data!.id })).error).toBeNull();
-  expect((await admin.from("vehicles").update({ status: "available" }).eq("id", sold.data!.id)).error).toBeNull();
   markSold(sold.data!.id);
   await page.goto("/");
   const soldColumn = page.locator("section").filter({ has: page.getByRole("heading", { name: "Recently sold" }) });

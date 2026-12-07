@@ -1,4 +1,5 @@
 import type { DeadlineFlag, ShipmentBoardRow, ShipmentDocumentKind, ShipmentStage } from "@/lib/db/types";
+import { isValidIsoDate } from "@/lib/validation";
 
 export const SHIPMENT_STAGES: ShipmentStage[] = [
   "preparing_documents",
@@ -72,6 +73,8 @@ export function toDatetimeLocal(iso: string | null | undefined): string {
 export function fromDatetimeLocal(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
+  const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/.exec(trimmed);
+  if (!parts || !isValidIsoDate(parts[1]) || Number(parts[2]) > 23 || Number(parts[3]) > 59 || Number(parts[4] ?? 0) > 59) return null;
   const d = new Date(trimmed);
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString();

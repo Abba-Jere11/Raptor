@@ -57,7 +57,7 @@ test("forty photos, a private document, and a failed upload that can be retried"
   await page.getByLabel("Make").fill("Ferrari");
   await page.getByLabel("Model").fill("458 Spider");
   await page.getByLabel("Price (USD)").fill("120000");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  await page.getByRole("button", { name: "Create listing" }).click();
   await expect(page.getByText(/RA-\d+/).first()).toBeVisible();
   const vehicleUrl = page.url();
 
@@ -72,6 +72,14 @@ test("forty photos, a private document, and a failed upload that can be retried"
   const desktop = await loadedWidths(page);
   expect(desktop).toHaveLength(40);
   expect(desktop.every((width) => width > 0)).toBe(true);
+
+  const coverImage = list.getByRole("img", { name: firstName });
+  const emailImageUrl = new URL((await coverImage.getAttribute("src"))!, page.url());
+  emailImageUrl.searchParams.set("variant", "email");
+  const emailImageResponse = await request.get(emailImageUrl.toString());
+  expect(emailImageResponse.status()).toBe(200);
+  expect(emailImageResponse.headers()["content-type"]).toContain("image/jpeg");
+  expect(Array.from((await emailImageResponse.body()).subarray(0, 2))).toEqual([0xff, 0xd8]);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const phone = await loadedWidths(page);

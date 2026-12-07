@@ -49,10 +49,7 @@ async function publish(make: string, model: string) {
     .select("id, slug")
     .single();
   if (created.error || !created.data) throw new Error(created.error?.message ?? "create failed");
-  const submitted = await admin.from("vehicles").update({ status: "submitted" }).eq("id", created.data.id);
-  if (submitted.error) throw new Error(submitted.error.message);
-  const approved = await ceo.rpc("approve_vehicle", { p_id: created.data.id });
-  if (approved.error) throw new Error(approved.error.message);
+  // Listings default to available; ensure public status explicitly for older DBs.
   const available = await admin.from("vehicles").update({ status: "available" }).eq("id", created.data.id);
   if (available.error) throw new Error(available.error.message);
   return created.data;
@@ -131,6 +128,11 @@ test("shared filters, load more, an empty list, a saved vehicle and a sold vehic
   const shared = `/inventory?make=${encodeURIComponent(make)}`;
   await page.goto(shared);
   await expect(page.getByRole("heading", { name: `2016 ${make} NoPhoto` })).toBeVisible();
+  await page.getByRole("button", { name: "List view" }).click();
+  await expect(page.locator("[data-inventory-view]")).toHaveAttribute("data-inventory-view", "list");
+  await page.getByRole("button", { name: "Grid view" }).click();
+  await expect(page.locator("[data-inventory-view]")).toHaveAttribute("data-inventory-view", "grid");
+  await expect(page.getByRole("complementary", { name: "Inventory filters" }).getByRole("checkbox", { name: make })).toBeChecked();
   await page.getByRole("link", { name: `2016 ${make} NoPhoto` }).click();
   await expect(page.getByRole("heading", { level: 1, name: `2016 ${make} NoPhoto` })).toBeVisible();
   await expect(page.getByText("No photos yet.").first()).toBeVisible();
@@ -198,7 +200,7 @@ test("a published photo is public and a title file is not", async ({ page, reque
   await page.getByLabel("Make").fill(make);
   await page.getByLabel("Model").fill("Listed");
   await page.getByLabel("Price (USD)").fill("99000");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  await page.getByRole("button", { name: "Create listing" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("RA-");
   const vehicleUrl = page.url();
 

@@ -2,7 +2,9 @@
 
 Running list for the developer. Later milestones add to it; items stay until done.
 
-**Where we are.** Milestones 0–8 and the public redesign are in the codebase. Local staff flow works: draft vehicle → photos → submit → CEO approve → mark available → public inventory. Enquiries, quotations, destinations, dated rates, shipment records, orders, invoices, payments and receipts are in the portals. The Journey Tracker and vehicle requests are **not** built yet.
+**Where we are.** Milestones 0–8 and the public redesign are in the codebase. Listings create as **Available**; CEO/Admin can **unlist** / **relist**. Official logo is in `public/brand`. Enquiries, quotations, destinations, shipments, orders, invoices, payments and receipts are in the portals. The Journey Tracker and vehicle-request board (M9) are **not** built yet.
+
+Apply migration `20261203000000_listing_vin_enquiry.sql` on every database (local or cloud) before using the new listing/VIN/enquiry behaviour. See `docs/listing-enquiries-m8-polish/REPORT.md`.
 
 Homepage marketing stills (G63 / Porsche / Range Rover) are in `public/stand-in` for hero fallback, story and closing CTA. They are still labelled STAND-IN and are not inventory photos.
 
@@ -13,7 +15,7 @@ Homepage marketing stills (G63 / Porsche / Range Rover) are in `public/stand-in`
 - Docker Desktop on → `pnpm db:start` → `pnpm dev` (http://localhost:3000).
 - Staff sign-in: `/sign-in`. Test logins: `tests/helpers/fixtures.ts` (password + TOTP).
 - Local email: Mailpit http://127.0.0.1:54324 until Resend is configured.
-- After submit to CEO, the vehicle record and media stay locked until you withdraw or the CEO decides.
+- Unlisted (`withdrawn`) vehicles stay editable so they can be prepared and relisted.
 
 ---
 

@@ -16,7 +16,6 @@ import { routes, WHATSAPP_PLACEHOLDER, whatsappHref } from "@/prototype/routes";
 const NAV = [
   { href: routes.site.home, label: "Home" },
   { href: routes.site.inventory, label: "Inventory" },
-  { href: routes.site.request, label: "Request a Vehicle" },
   { href: routes.site.exportShipping, label: "Export & Shipping" },
   { href: routes.site.about, label: "About" },
   { href: routes.site.contact, label: "Contact" },
@@ -188,7 +187,6 @@ export function SiteFooter() {
           <ul className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
             {[
               ["Inventory", routes.site.inventory],
-              ["Request a Vehicle", routes.site.request],
               ["Export & Shipping", routes.site.exportShipping],
               ["Guides", routes.site.guides],
               ["About", routes.site.about],
@@ -244,7 +242,6 @@ export function FloatingActions() {
         <p className="text-sm text-slate">Your Raptors representative is a message away.</p>
         <ul className="mt-5 flex flex-col gap-3">
           {[
-            { label: "Request a vehicle", note: "Any make and model", href: routes.site.request },
             { label: "Track your vehicle", note: "VIN and Buyer ID", href: routes.track.signIn },
             { label: "WhatsApp us", note: "Reply within hours", href: whatsappHref() },
             { label: "Guides", note: "Shipping and customs", href: routes.site.guides },

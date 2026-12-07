@@ -41,8 +41,8 @@ export function safeAlt(fileName: string): string {
   return base.replace(/\s+/g, " ").trim().slice(0, 120);
 }
 
-export function mediaFileUrl(id: string, variant: "thumb" | "gallery" | "file"): string {
-  return `/media/${id}?variant=${variant}`;
+export function mediaFileUrl(id: string, variant: "thumb" | "gallery" | "email" | "file"): string {
+  return `/api/media/${id}?variant=${variant}`;
 }
 
 export function isHttpsUrl(value: string): boolean {

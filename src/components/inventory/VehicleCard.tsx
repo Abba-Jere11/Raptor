@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { StatusChip } from "@/components/ui/Chip";
 import { cn } from "@/lib/cn";
-import { formatMiles, formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import type { CatalogVehicle } from "@/lib/public-catalog";
 import { routes } from "@/lib/routes";
 import { vehicleTitle } from "@/lib/inventory";
+import { formatVehicleMileage } from "@/lib/vehicle-details";
 import { FavouriteButton } from "./FavouriteButton";
 import { VehiclePhoto } from "./VehiclePhoto";
 
@@ -56,7 +57,7 @@ export function VehicleCard({
             <Heading className="font-serif text-base font-semibold leading-snug tracking-tight">{title}</Heading>
             <p className="mt-2 text-sm font-semibold tabular">
               {sold ? "Sold" : <>{formatMoney({ cents: vehicle.price_cents, currency: vehicle.currency })} <span className="text-xs">{vehicle.currency}</span></>}
-              <span className="ml-2 border-l border-silver pl-2 text-xs font-normal text-slate">{formatMiles(vehicle.mileage)}</span>
+              <span className="ml-2 border-l border-silver pl-2 text-xs font-normal text-slate">{formatVehicleMileage(vehicle.mileage, vehicle.mileage_unit)}</span>
             </p>
             {vehicle.location && <p className="mt-1 text-xs text-slate">{vehicle.location}</p>}
             <p className="mt-3 text-sm font-semibold text-crimson underline-offset-4 group-hover:underline">View vehicle <span aria-hidden>→</span></p>
@@ -108,7 +109,7 @@ export function VehicleCard({
           </p>
         </div>
         <p className="mt-1 text-sm text-slate tabular">
-          {formatMiles(vehicle.mileage)}
+          {formatVehicleMileage(vehicle.mileage, vehicle.mileage_unit)}
           {vehicle.location ? ` · ${vehicle.location}` : ""}
         </p>
         {showViewAction && <p className="mt-3 text-sm font-semibold text-crimson underline-offset-4 group-hover:underline">View vehicle</p>}

@@ -97,18 +97,68 @@ export function responseTimer(createdAt: string, firstResponseAt: string | null,
 
 export type QuoteTotals = { subtotalCents: number; discountCents: number; totalCents: number; localEstimateCents: number };
 
+type CalculableQuoteLine = Pick<QuoteLine, "kind" | "amount_cents"> &
+  Partial<Pick<QuoteLine, "quantity" | "unit_price_cents" | "discount_percent_basis_points">>;
+
+function addSafeCents(total: number, addition: number): number {
+  const result = BigInt(total) + BigInt(addition);
+  if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError("Quotation total exceeds the supported USD amount.");
+  return Number(result);
+}
+
+function lineCents(line: CalculableQuoteLine): number {
+  if (line.quantity === undefined || line.unit_price_cents === undefined) {
+    if (!Number.isSafeInteger(line.amount_cents) || line.amount_cents < 0) {
+      throw new RangeError("Quotation line amount must be non-negative integer cents.");
+    }
+    return line.amount_cents;
+  }
+  if (!Number.isSafeInteger(line.quantity) || line.quantity < 1
+    || !Number.isSafeInteger(line.unit_price_cents) || line.unit_price_cents < 0) {
+    throw new RangeError("Quotation line requires a positive quantity and non-negative integer cents.");
+  }
+  const cents = BigInt(line.quantity) * BigInt(line.unit_price_cents);
+  if (cents > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError("Quotation line total exceeds the supported USD amount.");
+  return Number(cents);
+}
+
+export function percentageCents(subtotalCents: number, basisPoints: number): number {
+  if (!Number.isSafeInteger(subtotalCents) || subtotalCents < 0 || !Number.isInteger(basisPoints) || basisPoints < 0 || basisPoints > 10000) {
+    throw new RangeError("Quotation percentage calculation requires non-negative integer cents and basis points.");
+  }
+  const cents = (BigInt(subtotalCents) * BigInt(basisPoints) + 5000n) / 10000n;
+  if (cents > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError("Quotation discount exceeds the supported USD amount.");
+  return Number(cents);
+}
+
+/** Returns the authoritative calculated amount for each line in input order. */
+export function quoteLineAmounts(lines: CalculableQuoteLine[]): number[] {
+  let subtotalCents = 0;
+  for (const line of lines) {
+    if (line.kind !== "discount") subtotalCents = addSafeCents(subtotalCents, lineCents(line));
+  }
+
+  const amounts = lines.map((line) => (
+    line.kind === "discount" && line.discount_percent_basis_points !== undefined && line.discount_percent_basis_points !== null
+      ? percentageCents(subtotalCents, line.discount_percent_basis_points)
+      : lineCents(line)
+  ));
+  return amounts;
+}
+
 /** Mirrors quote_total_cents() in the database. Local charges are estimates paid locally and never in the total. */
 export function quoteTotals(
-  lines: Pick<QuoteLine, "kind" | "amount_cents">[],
+  lines: CalculableQuoteLine[],
   local: Pick<QuoteLocalCharge, "estimate_cents">[] = [],
 ): QuoteTotals {
+  const amounts = quoteLineAmounts(lines);
   let subtotalCents = 0;
   let discountCents = 0;
-  for (const line of lines) {
-    if (line.kind === "discount") discountCents += line.amount_cents;
-    else subtotalCents += line.amount_cents;
+  for (const [index, line] of lines.entries()) {
+    if (line.kind === "discount") discountCents = addSafeCents(discountCents, amounts[index]);
+    else subtotalCents = addSafeCents(subtotalCents, amounts[index]);
   }
-  const localEstimateCents = local.reduce((sum, c) => sum + (c.estimate_cents ?? 0), 0);
+  const localEstimateCents = local.reduce((sum, c) => addSafeCents(sum, c.estimate_cents ?? 0), 0);
   return { subtotalCents, discountCents, totalCents: subtotalCents - discountCents, localEstimateCents };
 }
 
@@ -117,8 +167,22 @@ export function parseDollars(input: string): number | null {
   const clean = input.replace(/[$,\s]/g, "");
   if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
   const [whole, frac = ""] = clean.split(".");
-  const cents = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
-  return Number.isSafeInteger(cents) ? cents : null;
+  const cents = BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0"));
+  return cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
+}
+
+/** Parses a percentage with up to two decimals into whole basis points. */
+export function parsePercent(input: string): number | null {
+  const clean = input.trim();
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(clean)) return null;
+  const [whole, fraction = ""] = clean.split(".");
+  const basisPoints = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return basisPoints > 0 && basisPoints <= 10000 ? basisPoints : null;
+}
+
+export function formatPercent(basisPoints: number): string {
+  const percent = basisPoints / 100;
+  return `${Number.isInteger(percent) ? percent : percent.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")}%`;
 }
 
 export function vehicleTitle(v: Pick<Vehicle, "year" | "make" | "model" | "trim">): string {

@@ -18,7 +18,7 @@ import {
   VehicleStatsStrip,
 } from "@/components/inventory/VehicleDetailSections";
 import { VehicleSpecs } from "@/components/inventory/VehicleSpecs";
-import { formatMiles, formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { titleStatusLabel } from "@/lib/inventory";
 import { mediaFileUrl } from "@/lib/media/files";
 import { loadPublicDestinationRates, loadPublicDestinations, loadVehiclePage } from "@/lib/public-catalog";
@@ -27,6 +27,8 @@ import { loadActiveReferences } from "@/lib/reference-queries";
 import { routes } from "@/lib/routes";
 import { SITE_URL } from "@/lib/seo";
 import { groupVehicleFeatures, vehicleDisplayTitle, vehiclePhotoAlt, vehicleStats, vehicleSubtitle } from "@/lib/vehicle-details";
+import { formatVehicleMileage } from "@/lib/vehicle-details";
+import { sanitizeVehicleDescription } from "@/lib/vehicle-description";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -55,7 +57,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const cover = photos.find((photo) => photo.is_cover) ?? photos[0];
   const description = [
     `Explore the ${title} at Raptors Auto Group.`,
-    vehicle.mileage > 0 ? formatMiles(vehicle.mileage) : null,
+    vehicle.mileage > 0 ? formatVehicleMileage(vehicle.mileage, vehicle.mileage_unit) : null,
     vehicle.location,
     vehicle.status === "sold" ? "This vehicle has been sold." : null,
   ].filter(Boolean).join(" ");
@@ -111,7 +113,7 @@ export default async function VehiclePage({ params, searchParams }: PageProps) {
   const features = vehicle.features ?? [];
   const featureGroups = groupVehicleFeatures(features);
   const stats = vehicleStats(vehicle);
-  const paragraphs = (vehicle.description ?? "").split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean);
+  const descriptionHtml = sanitizeVehicleDescription(vehicle.description ?? "");
   const guideHref = chrome.nav.some((item) => item.href === routes.guides) ? routes.guides : undefined;
   const whatsappUrl = chrome.whatsapp ? whatsappHref(chrome.whatsapp) : null;
   const titleLabel = titleStatusLabel(vehicle.title_status);
@@ -224,7 +226,8 @@ export default async function VehiclePage({ params, searchParams }: PageProps) {
 
         <VehicleOverview
           title={title}
-          paragraphs={paragraphs}
+          paragraphs={[]}
+          descriptionHtml={descriptionHtml}
           features={features}
           supportingPhotos={supportingPhotos}
         />

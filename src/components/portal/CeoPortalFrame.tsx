@@ -25,6 +25,7 @@ type Props = {
   notificationCount: number;
   notifications: DashboardNotification[];
   actions?: React.ReactNode;
+  quotationDashboard?: boolean;
   children: React.ReactNode;
 };
 
@@ -60,7 +61,7 @@ function NavIcon({ label }: { label: string }) {
 
 export function CeoPortalFrame({
   title, description, largeTitle, active, nav, role, name, email, dateLabel, notificationCount, notifications,
-  actions, children,
+  actions, quotationDashboard, children,
 }: Props) {
   const activeLabel: Record<string, string> = {
     Quotes: "Quotations",
@@ -222,26 +223,39 @@ export function CeoPortalFrame({
   );
 
   return (
-    <div className="min-h-screen bg-[#f3f4f5] text-charcoal lg:flex">
+    <div className={`min-h-screen text-charcoal lg:flex ${quotationDashboard ? "bg-[#f7f8fa]" : "bg-[#f3f4f5]"}`}>
       <aside className="sticky top-0 hidden h-screen w-[252px] shrink-0 lg:block">{sidebar()}</aside>
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 border-b border-[#e1e3e5] bg-white/95 backdrop-blur">
-          <div className={`flex items-center gap-3 px-4 sm:px-6 lg:px-8 ${largeTitle ? "min-h-[104px] py-3" : "min-h-[72px]"}`}>
+        <header className={`sticky top-0 z-30 border-b border-[#e1e3e5] bg-white/95 backdrop-blur ${quotationDashboard ? "min-h-[50px]" : ""}`}>
+          <div className={`flex items-center gap-3 px-4 sm:px-6 ${quotationDashboard ? "min-h-[50px]" : `lg:px-8 ${largeTitle ? "min-h-[104px] py-3" : "min-h-[72px]"}`}`}>
             <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open CEO navigation" className="grid h-9 w-9 place-items-center rounded-md border border-[#d9dcdf] lg:hidden">
               <MenuIcon />
             </button>
-            <div className="min-w-0 flex-1">
-              <h1 className={`truncate ${largeTitle ? "font-serif text-3xl font-semibold leading-tight sm:text-4xl" : "font-display text-lg font-semibold sm:text-xl"}`}>{title}</h1>
-              {description && <p className="hidden truncate text-xs text-slate sm:block">{description}</p>}
-            </div>
-            {actions && <div className="shrink-0">{actions}</div>}
-            <div className="hidden items-center gap-2 text-xs text-slate md:flex">
-              <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <rect x="3" y="4" width="14" height="13" rx="1.5" />
-                <path d="M6 2v4M14 2v4M3 8h14" />
-              </svg>
-              <time>{dateLabel}</time>
-            </div>
+            {quotationDashboard ? (
+              <form action={routes.ceo.mail} role="search" className="flex h-9 min-w-0 flex-1 items-center rounded-full border border-[#dfe2e7] bg-[#edeef1] px-4 sm:max-w-[720px]">
+                <label htmlFor="quotation-mail-search" className="sr-only">Search emails and enquiries</label>
+                <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-charcoal" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <circle cx="10.8" cy="10.8" r="6.8" />
+                  <path d="m16 16 5 5" />
+                </svg>
+                <input id="quotation-mail-search" name="q" maxLength={200} placeholder="Search emails, enquiries..." className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-charcoal/80" />
+              </form>
+            ) : (
+              <>
+                <div className="min-w-0 flex-1">
+                  <h1 className={`truncate ${largeTitle ? "font-serif text-3xl font-semibold leading-tight sm:text-4xl" : "font-display text-lg font-semibold sm:text-xl"}`}>{title}</h1>
+                  {description && <p className="hidden truncate text-xs text-slate sm:block">{description}</p>}
+                </div>
+                {actions && <div className="shrink-0">{actions}</div>}
+                <div className="hidden items-center gap-2 text-xs text-slate md:flex">
+                  <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <rect x="3" y="4" width="14" height="13" rx="1.5" />
+                    <path d="M6 2v4M14 2v4M3 8h14" />
+                  </svg>
+                  <time>{dateLabel}</time>
+                </div>
+              </>
+            )}
             <CeoNotifications notifications={notifications} unreadCount={notificationCount} />
             <details className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md p-1.5 hover:bg-[#f4f5f6] [&::-webkit-details-marker]:hidden">
@@ -260,9 +274,9 @@ export function CeoPortalFrame({
               </div>
             </details>
           </div>
-          <div className="px-4 pb-2 text-[11px] text-slate md:hidden">{dateLabel}</div>
+          {!quotationDashboard && <div className="px-4 pb-2 text-[11px] text-slate md:hidden">{dateLabel}</div>}
         </header>
-        <main className="px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{children}</main>
+        <main className={quotationDashboard ? "px-4 py-2 sm:px-6 lg:px-6 lg:py-2" : "px-4 py-5 sm:px-6 lg:px-8 lg:py-7"}>{children}</main>
       </div>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">

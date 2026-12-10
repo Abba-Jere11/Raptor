@@ -1,5 +1,4 @@
 import type { PublicVehicle } from "@/lib/db/types";
-import { formatMiles } from "@/lib/format";
 
 type VehicleDisplayFields = Pick<PublicVehicle, "year" | "make" | "model" | "trim">;
 
@@ -63,13 +62,20 @@ export type VehicleStat = {
   value: string;
 };
 
+export function formatVehicleMileage(mileage: number, unit: "mi" | "km" = "mi") {
+  return `${new Intl.NumberFormat("en-US").format(mileage)} ${unit}`;
+}
+
 export function vehicleStats(
-  vehicle: Pick<PublicVehicle, "year" | "mileage" | "engine" | "power" | "transmission" | "drivetrain">,
+  vehicle: Pick<PublicVehicle, "year" | "mileage" | "mileage_unit" | "engine" | "power" | "horsepower" | "horsepower_unit" | "transmission" | "drivetrain">,
 ): VehicleStat[] {
+  const power = vehicle.horsepower === null
+    ? cleanText(vehicle.power)
+    : `${vehicle.horsepower} ${vehicle.horsepower_unit}`;
   const stats: VehicleStat[] = [
-    { key: "mileage", label: "Mileage", value: formatMiles(vehicle.mileage) },
+    { key: "mileage", label: "Mileage", value: formatVehicleMileage(vehicle.mileage, vehicle.mileage_unit) },
     { key: "engine", label: "Engine", value: cleanText(vehicle.engine) },
-    { key: "power", label: "Power", value: cleanText(vehicle.power) },
+    { key: "power", label: "Power", value: power },
     { key: "transmission", label: "Transmission", value: cleanText(vehicle.transmission) },
     { key: "drivetrain", label: "Drivetrain", value: cleanText(vehicle.drivetrain) },
     { key: "year", label: "Year", value: String(vehicle.year) },

@@ -106,15 +106,17 @@ export type Vehicle = {
   slug: string;
   stock_number: string;
   vin: string | null;
-  year: number;
-  make: string;
-  model: string;
+  year: number | null;
+  make: string | null;
+  model: string | null;
   make_manual: boolean;
   model_manual: boolean;
   make_reference_id: string | null;
   model_reference_id: string | null;
   trim: string | null;
   body: string | null;
+  body_description: string | null;
+  body_source_value: string | null;
   fuel: string | null;
   transmission: string | null;
   drivetrain: string | null;
@@ -140,6 +142,13 @@ export type Vehicle = {
   version: number;
   description: string | null;
   features: string[];
+  vehicle_condition: "new" | "pre_owned" | null;
+  mileage_unit: "mi" | "km";
+  horsepower: number | null;
+  horsepower_unit: "hp" | "PS" | "kW";
+  torque: number | null;
+  torque_unit: "lb-ft" | "Nm";
+  specifications: { name: string; value: string }[];
 };
 
 /** Columns an anonymous visitor can read. Costs, notes and staff fields are absent. */
@@ -153,6 +162,7 @@ export type PublicVehicle = {
   model: string;
   trim: string | null;
   body: string | null;
+  body_description: string | null;
   fuel: string | null;
   transmission: string | null;
   drivetrain: string | null;
@@ -171,6 +181,13 @@ export type PublicVehicle = {
   approved_at: string | null;
   description: string | null;
   features: string[];
+  vehicle_condition: "new" | "pre_owned" | null;
+  mileage_unit: "mi" | "km";
+  horsepower: number | null;
+  horsepower_unit: "hp" | "PS" | "kW";
+  torque: number | null;
+  torque_unit: "lb-ft" | "Nm";
+  specifications: { name: string; value: string }[];
 };
 
 /** A published rendition or a public history/inspection file. Paths and Mux ids are absent. */
@@ -694,6 +711,9 @@ export type QuoteLine = {
   kind: QuoteLineKind;
   label: string;
   amount_cents: number;
+  quantity: number;
+  unit_price_cents: number;
+  discount_percent_basis_points: number | null;
   currency: "USD";
   position: number;
 };
@@ -802,11 +822,15 @@ export type MailDraft = {
   mail_conversation_id: string | null;
   enquiry_id: string | null;
   customer_id: string | null;
+  compose_mode: "compose" | "reply" | "replyAll" | "forward";
   to_emails: string[];
   cc_emails: string[];
   bcc_emails: string[];
   subject: string;
   text_body: string;
+  html_body: string;
+  in_reply_to: string | null;
+  references_header: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -967,7 +991,7 @@ export type Database = {
         Partial<Pick<FormReferenceValue, "name" | "active" | "aliases">>
       >;
       staff_authorisations: Table<StaffAuthorisation, Partial<StaffAuthorisation> & Pick<StaffAuthorisation, "email" | "role">, Partial<StaffAuthorisation>>;
-      vehicles: Table<Vehicle, Partial<Vehicle> & Pick<Vehicle, "vin" | "year" | "make" | "model" | "price_cents">, Partial<Vehicle>>;
+      vehicles: Table<Vehicle, Partial<Vehicle> & Pick<Vehicle, "price_cents">, Partial<Vehicle>>;
       vehicle_costs: Table<VehicleCost, Partial<VehicleCost> & Pick<VehicleCost, "vehicle_id" | "kind" | "amount_cents">, Partial<VehicleCost>>;
       approval_requests: Table<ApprovalRequest, Partial<ApprovalRequest> & Pick<ApprovalRequest, "type" | "summary">, Partial<ApprovalRequest>>;
       audit_log: Table<AuditEntry, never, never>;

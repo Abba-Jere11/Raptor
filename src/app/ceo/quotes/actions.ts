@@ -11,7 +11,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { renderQuotationPdf } from "@/lib/pdf/QuotationPdf";
 import { ISSUED_BUCKET, issuedPdfPath, loadQuoteDocument } from "@/lib/quote-document";
 import { loadVehicleEmailImages } from "@/lib/media/cover";
-import { ACCEPTANCE_METHOD_LABEL, EDITABLE_LINE_KINDS, LINE_KIND_LABEL, destinationLabel, parseDollars, vehicleTitle } from "@/lib/quotes";
+import { ACCEPTANCE_METHOD_LABEL, EDITABLE_LINE_KINDS, LINE_KIND_LABEL, destinationLabel, parseDollars, parsePercent, vehicleTitle } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -57,14 +57,61 @@ export async function saveQuote(id: string, _prev: ActionState, form: FormData):
   return { ok: "Saved. Nothing has been sent." };
 }
 
-function parseLine(form: FormData): { kind: QuoteLineKind; label: string; amount_cents: number } | string {
+function parseLine(form: FormData): {
+  kind: QuoteLineKind;
+  label: string;
+  amount_cents: number;
+  quantity: number;
+  unit_price_cents: number;
+  discount_percent_basis_points: number | null;
+} | string {
   const kind = text(form, "kind") as QuoteLineKind;
   if (!EDITABLE_LINE_KINDS.includes(kind)) return "Choose a line type.";
   const label = text(form, "label") || LINE_KIND_LABEL[kind];
   if (label.length > 120) return "Keep the description under 120 characters.";
-  const cents = parseDollars(text(form, "amount"));
-  if (cents === null) return "Enter an amount in dollars, for example 1,250.";
-  return { kind, label, amount_cents: cents };
+  if (kind === "discount") {
+    const discountMode = text(form, "discount_mode") || "fixed";
+    if (discountMode !== "fixed" && discountMode !== "percentage") return "Choose a fixed or percentage discount.";
+    if (discountMode === "percentage") {
+      const basisPoints = parsePercent(text(form, "discount_percentage"));
+      if (basisPoints === null) return "Enter a discount percentage from 0.01% to 100%.";
+      return {
+        kind,
+        label,
+        amount_cents: 0,
+        quantity: 1,
+        unit_price_cents: 0,
+        discount_percent_basis_points: basisPoints,
+      };
+    }
+    const cents = parseDollars(text(form, "amount"));
+    if (cents === null) return "Enter a fixed discount in dollars, for example 1,250.";
+    return {
+      kind,
+      label,
+      amount_cents: cents,
+      quantity: 1,
+      unit_price_cents: cents,
+      discount_percent_basis_points: null,
+    };
+  }
+
+  const rawQuantity = text(form, "quantity");
+  if (!/^\d{1,5}$/.test(rawQuantity)) return "Enter a quantity from 1 to 10,000.";
+  const quantity = Number(rawQuantity);
+  if (quantity < 1 || quantity > 10_000) return "Enter a quantity from 1 to 10,000.";
+  const unitPriceCents = parseDollars(text(form, "unit_price"));
+  if (unitPriceCents === null) return "Enter a unit price in dollars, for example 1,250.";
+  const total = BigInt(quantity) * BigInt(unitPriceCents);
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) return "The line total exceeds the supported USD amount.";
+  return {
+    kind,
+    label,
+    amount_cents: Number(total),
+    quantity,
+    unit_price_cents: unitPriceCents,
+    discount_percent_basis_points: null,
+  };
 }
 
 export async function addLine(quoteId: string, _prev: ActionState, form: FormData): Promise<ActionState> {

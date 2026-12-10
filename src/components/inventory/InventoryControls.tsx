@@ -27,7 +27,7 @@ function withCurrent(options: string[], current: string) {
   return options;
 }
 
-/** Search, Filters and Sort above the collection, with the active filters as removable chips. */
+/** Search, vehicle filters and Sort above the collection, with active filters as removable chips. */
 export function InventoryControls({
   filters,
   options,
@@ -61,7 +61,6 @@ export function InventoryControls({
             disabled={!filters.make}
             onChange={(model) => go({ ...filters, model })}
           />
-          <QuickSelect label="Body style" value={filters.body} options={withCurrent(options.bodies, filters.body)} onChange={(body) => go({ ...filters, body })} />
           <button
             type="button"
             onClick={() => setPanel(true)}
@@ -194,7 +193,7 @@ function SearchField({ value, onSearch }: { value: string; onSearch: (q: string)
       }}
     >
       <label className="relative flex h-10 items-center rounded-sm border border-platinum bg-white transition-shadow duration-150 focus-within:ring-2 focus-within:ring-charcoal">
-        <span className="sr-only">Search the collection</span>
+        <span className="sr-only">Search make, model, body style or trim</span>
         <svg viewBox="0 0 20 20" className="pointer-events-none absolute left-3 h-[18px] w-[18px] text-charcoal" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
           <circle cx="9" cy="9" r="5.5" />
           <path d="M13.2 13.2L17 17" strokeLinecap="round" />
@@ -203,7 +202,7 @@ function SearchField({ value, onSearch }: { value: string; onSearch: (q: string)
           type="search"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Search make, model or trim"
+          placeholder="Search make, model, body style or trim"
           maxLength={80}
           className="h-full w-full bg-transparent pl-10 pr-3 text-sm text-charcoal placeholder:text-slate focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
@@ -280,10 +279,8 @@ function FilterFields({ draft, setDraft, options }: { draft: InventoryFilters; s
   const models = draft.make ? [...new Set(options.models.filter((item) => item.make === draft.make).map((item) => item.model))].sort() : [];
   return (
     <>
-        <Group title="Make" open>
+        <Group title="Vehicle" open>
           <MakeOptions value={draft.make} options={withCurrent(options.makes, draft.make)} onChange={(make) => set({ make, model: "" })} />
-        </Group>
-        <Group title="Model">
           <SelectField
             label="Model"
             value={draft.model}
@@ -292,9 +289,9 @@ function FilterFields({ draft, setDraft, options }: { draft: InventoryFilters; s
             placeholder={draft.make ? "Any model" : "Choose a make first"}
             onChange={(model) => set({ model })}
           />
+          <OptionChips label="Body style" value={draft.body} options={withCurrent(options.bodies, draft.body)} onChange={(body) => set({ body })} />
         </Group>
-        <Group title="Body and colour">
-          <OptionChips label="Body" value={draft.body} options={withCurrent(options.bodies, draft.body)} onChange={(body) => set({ body })} />
+        <Group title="Colour">
           <SelectField label="Colour" value={draft.colour} options={withCurrent(options.colours, draft.colour)} onChange={(colour) => set({ colour })} />
         </Group>
         <Group title="Price and year">

@@ -6,7 +6,7 @@ import { anonClient, serviceClient, signInAal2 } from "../helpers/supabase";
 const stamp = () => Date.now().toString(36);
 const uniqueVin = () => `ZFF67NFA2D${String(Math.floor(1000000 + Math.random() * 8999999))}`;
 
-async function publishAvailableVehicle() {
+async function publishAvailableVehicle(priceCents = 42_500_00) {
   const admin = await signInAal2(TEST.admin.email, TEST.admin.password, TEST.admin.totp);
   const created = await admin
     .from("vehicles")
@@ -15,7 +15,7 @@ async function publishAvailableVehicle() {
       year: 2019,
       make: "QuoteMake",
       model: "QuoteModel",
-      price_cents: 42_500_00,
+      price_cents: priceCents,
       mileage: 12000,
       location: "Miami, FL",
       title_status: "clean",
@@ -286,5 +286,91 @@ describe("enquiries and quotations", () => {
     } else {
       expect(created.data?.status).toBe("confirm_each_time");
     }
+  });
+
+  it("calculates quantities, percentage and fixed discounts, and excludes customer-country charges", async () => {
+    const ceo = await signInAal2(TEST.ceo.email, TEST.ceo.password, TEST.ceo.totp);
+    const vehicleId = await publishAvailableVehicle(29_500_000);
+    const destinationId = await ensureDestination(ceo, "Ghana", `Tema-${stamp()}`, "open");
+    const enquiry = await openEnquiry(vehicleId, destinationId, `calculation.${stamp()}@example.com`);
+    const created = await ceo.rpc("create_quote", { p_enquiry_id: enquiry.enquiry_id, p_destination_id: destinationId });
+    expect(created.error).toBeNull();
+    const quoteId = created.data!.id as string;
+
+    expect((await ceo.rpc("quote_total_cents", { p_id: quoteId })).data).toBe(29_500_000);
+
+    const fees = await ceo.from("quote_lines").insert([
+      { quote_id: quoteId, kind: "ocean_freight", label: "Shipping & Handling", amount_cents: 0, quantity: 1, unit_price_cents: 550_000, position: 1 },
+      { quote_id: quoteId, kind: "insurance", label: "Insurance", amount_cents: 0, quantity: 1, unit_price_cents: 200_000, position: 2 },
+      { quote_id: quoteId, kind: "export_documents", label: "Documentation & Handling", amount_cents: 0, quantity: 1, unit_price_cents: 100_000, position: 3 },
+    ]).select("id, kind, amount_cents, quantity, unit_price_cents");
+    expect(fees.error).toBeNull();
+    expect((await ceo.rpc("quote_total_cents", { p_id: quoteId })).data).toBe(30_350_000);
+
+    const percentage = await ceo.from("quote_lines").insert({
+      quote_id: quoteId,
+      kind: "discount",
+      label: "Discount",
+      amount_cents: 0,
+      quantity: 1,
+      unit_price_cents: 0,
+      discount_percent_basis_points: 500,
+      position: 4,
+    }).select("id, amount_cents").single();
+    expect(percentage.error).toBeNull();
+    expect(percentage.data?.amount_cents).toBe(1_517_500);
+    expect((await ceo.rpc("quote_total_cents", { p_id: quoteId })).data).toBe(28_832_500);
+
+    const reopened = await ceo.from("quote_lines").select("kind, quantity, unit_price_cents, amount_cents, discount_percent_basis_points").eq("quote_id", quoteId);
+    expect(reopened.error).toBeNull();
+    expect(reopened.data?.find((line) => line.kind === "ocean_freight")).toMatchObject({
+      quantity: 1,
+      unit_price_cents: 550_000,
+      amount_cents: 550_000,
+    });
+    expect(reopened.data?.find((line) => line.kind === "discount")).toMatchObject({
+      amount_cents: 1_517_500,
+      discount_percent_basis_points: 500,
+    });
+
+    const shipping = fees.data!.find((line) => line.kind === "ocean_freight")!;
+    expect((await ceo.from("quote_lines").update({
+      amount_cents: 0,
+      quantity: 2,
+      unit_price_cents: 600_000,
+    }).eq("id", shipping.id)).error).toBeNull();
+    expect((await ceo.rpc("quote_total_cents", { p_id: quoteId })).data).toBe(29_450_000);
+
+    const documentation = fees.data!.find((line) => line.kind === "export_documents")!;
+    expect((await ceo.from("quote_lines").delete().eq("id", documentation.id)).error).toBeNull();
+    expect((await ceo.rpc("quote_total_cents", { p_id: quoteId })).data).toBe(29_355_000);
+
+    expect((await ceo.from("quote_lines").update({
+      amount_cents: 31_000_000,
+      unit_price_cents: 31_000_000,
+      discount_percent_basis_points: null,
+    }).eq("id", percentage.data!.id)).error).toBeTruthy();
+
+    expect((await ceo.from("quote_lines").update({
+      amount_cents: 50_000,
+      unit_price_cents: 50_000,
+      discount_percent_basis_points: null,
+    }).eq("id", percentage.data!.id)).error).toBeNull();
+    expect((await ceo.rpc("quote_total_cents", { p_id: quoteId })).data).toBe(30_750_000);
+
+    expect((await ceo.from("quote_lines").update({
+      amount_cents: 0,
+      unit_price_cents: 0,
+      discount_percent_basis_points: null,
+    }).eq("id", percentage.data!.id)).error).toBeNull();
+    expect((await ceo.rpc("quote_total_cents", { p_id: quoteId })).data).toBe(30_800_000);
+
+    expect((await ceo.from("quote_local_charges").insert({
+      quote_id: quoteId,
+      label: "Import duties",
+      estimate_cents: 1_000_000,
+      position: 0,
+    })).error).toBeNull();
+    expect((await ceo.rpc("quote_total_cents", { p_id: quoteId })).data).toBe(30_800_000);
   });
 });

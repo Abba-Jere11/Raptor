@@ -5,18 +5,19 @@ import { notFound } from "next/navigation";
 import { MailComposer } from "@/app/ceo/emails/MailComposer";
 import { MailConversationActions, MailStarButton } from "@/app/ceo/emails/MailConversationActions";
 import type { MailAttachmentSource } from "@/app/ceo/emails/actions";
-import { ReplyForm } from "@/app/ceo/enquiries/ReplyForm";
+import { MailVehiclePhoto } from "@/components/portal/MailVehiclePhoto";
 import { requireStaff } from "@/lib/auth";
-import type { Customer, CustomerCommunication, Enquiry, MailAttachment, MailConversation, MailConversationState, MailDraft, NotificationLogEntry, Quote, SourcingDetails, Vehicle } from "@/lib/db/types";
+import type { Customer, CustomerCommunication, Enquiry, EnquiryEvent, MailAttachment, MailConversation, MailConversationState, MailDraft, NotificationLogEntry, Quote, SourcingDetails, Vehicle } from "@/lib/db/types";
 import { ENQUIRY_CATEGORY_LABEL, enquiryCategory, isEnquiryCategory, SOURCING_FIELDS, type EnquiryCategory } from "@/lib/enquiries";
-import { customerEmailFooter } from "@/lib/email/send";
+import { escapeHtml } from "@/lib/email/render";
 import { env } from "@/lib/env";
 import { formatMoney } from "@/lib/format";
 import { BRAND_LOGOS } from "@/lib/brand";
 import type { MailEnquiry } from "@/lib/mail-enquiries";
-import { isMailFolder, type MailFolder } from "@/lib/mail";
+import { dedupeMailRecipientFields, isMailFolder, type MailFolder } from "@/lib/mail";
+import { sanitizeMailHtml } from "@/lib/mail-content";
+import { buildMailTimeline } from "@/lib/mail-reader";
 import { loadVehicleEmailImages } from "@/lib/media/cover";
-import { STATUS_LABEL } from "@/lib/permissions";
 import { ENQUIRY_STATUS_LABEL, vehicleTitle } from "@/lib/quotes";
 import { routes } from "@/lib/routes";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -55,6 +56,41 @@ function mailHref(category: Category, query: string, enquiry?: string, folder?: 
   if (compose) params.set("compose", "1");
   const search = params.toString();
   return search ? `${routes.ceo.mail}?${search}` : routes.ceo.mail;
+}
+
+type ComposeMode = "compose" | "reply" | "replyAll" | "forward";
+
+function isComposeMode(value: string | undefined): value is ComposeMode {
+  return value === "compose" || value === "reply" || value === "replyAll" || value === "forward";
+}
+
+function replySubject(subject: string, prefix: "Re" | "Fwd") {
+  const clean = subject.trim();
+  return new RegExp(`^${prefix}:`, "i").test(clean) ? clean : `${prefix}: ${clean}`;
+}
+
+function quoteEmailHtml({
+  mode,
+  from,
+  date,
+  subject,
+  body,
+  bodyHtml,
+}: {
+  mode: "reply" | "replyAll" | "forward";
+  from: string;
+  date: string;
+  subject: string;
+  body: string;
+  bodyHtml?: string | null;
+}) {
+  const label = mode === "forward" ? "Forwarded message" : "Original message";
+  const quotedBody = bodyHtml
+    ? sanitizeMailHtml(bodyHtml)
+    : escapeHtml(body).replace(/\r\n|\r|\n/g, "<br>");
+  return sanitizeMailHtml(
+    `<p><br></p><p>-------- ${label} --------</p><p>From: ${escapeHtml(from)}<br>Date: ${escapeHtml(date)}<br>Subject: ${escapeHtml(subject)}</p><blockquote>${quotedBody}</blockquote>`,
+  );
 }
 
 function dateTime(value: string) {
@@ -118,7 +154,7 @@ const FOLDERS: { value: MailFolder; label: string; icon: string }[] = [
 export default async function MailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string; enquiry?: string; conversation?: string; folder?: string; draft?: string; compose?: string }>;
+  searchParams: Promise<{ category?: string; q?: string; enquiry?: string; conversation?: string; folder?: string; draft?: string; compose?: string; mode?: string }>;
 }) {
   const { staff } = await requireStaff(["ceo"]);
   const params = await searchParams;
@@ -283,7 +319,9 @@ export default async function MailPage({
   const selected = selectedEntry?.enquiry ?? null;
   const selectedDraft = params.draft ? drafts.find((draft) => draft.id === params.draft) : null;
   if (params.draft && !selectedDraft) notFound();
-  const showComposer = params.compose === "1" || folder === "drafts" || Boolean(selectedDraft);
+  const showComposer = params.compose === "1" || Boolean(selectedDraft);
+  const requestedComposeMode: ComposeMode = isComposeMode(params.mode) ? params.mode : "compose";
+  const composeMode: ComposeMode = selectedDraft?.compose_mode ?? requestedComposeMode;
   const visibleDrafts = folder === "drafts"
     ? drafts.filter((draft) => !query || [draft.subject, draft.text_body, ...draft.to_emails, ...draft.cc_emails].join(" ").toLocaleLowerCase().includes(query.toLocaleLowerCase()))
     : [];
@@ -291,27 +329,28 @@ export default async function MailPage({
 
   let communications: CustomerCommunication[] = [];
   let notifications: NotificationLogEntry[] = [];
+  let enquiryEvents: EnquiryEvent[] = [];
   let linkedQuotes: Pick<Quote, "id" | "number" | "status" | "revision">[] = [];
-  let footer = "";
   let replyVehicle: Vehicle | null = null;
   let replyImages: Awaited<ReturnType<typeof loadVehicleEmailImages>> = { primary: null, additional: [] };
   let readingAttachments: MailAttachment[] = [];
   let draftAttachments: MailAttachment[] = [];
   let attachmentSources: MailAttachmentSource[] = [];
   if (selected && selectedEntry) {
-    const [communicationResult, notificationResult, quotesResult, emailFooter] = await Promise.all([
+    const [communicationResult, notificationResult, quotesResult, eventResult] = await Promise.all([
       admin.from("customer_communications").select("*").eq("mail_conversation_id", selectedEntry.conversation.id).order("created_at", { ascending: true }),
       supabase.from("notification_log").select("*").eq("enquiry_id", selected.enquiry.id).eq("audience", "customer").eq("is_test", false).order("at", { ascending: true }),
       supabase.from("quotes").select("id,number,status,revision").eq("enquiry_id", selected.enquiry.id).order("created_at", { ascending: false }),
-      customerEmailFooter(),
+      supabase.from("enquiry_events").select("*").eq("enquiry_id", selected.enquiry.id).order("at", { ascending: true }),
     ]);
     if (communicationResult.error) throw new Error(`Could not load communication history: ${communicationResult.error.message}`);
     if (notificationResult.error) throw new Error(`Could not load email notifications: ${notificationResult.error.message}`);
     if (quotesResult.error) throw new Error(`Could not load enquiry quotations: ${quotesResult.error.message}`);
+    if (eventResult.error) throw new Error(`Could not load enquiry activity: ${eventResult.error.message}`);
     communications = communicationResult.data;
     notifications = notificationResult.data;
+    enquiryEvents = eventResult.data;
     linkedQuotes = quotesResult.data;
-    footer = emailFooter;
     if (communications.length) {
       const attachmentResult = await admin.from("mail_attachments").select("*")
         .in("communication_id", communications.map((message) => message.id)).order("created_at");
@@ -401,12 +440,107 @@ export default async function MailPage({
     spam: entries.filter(isSpam).length,
   };
   const selectedSubject = selected ? title(selected) : selectedEntry?.latest?.subject || selectedEntry?.conversation.subject || "Email";
-  const selectedSender = selectedEntry?.customer?.name
-    || selectedEntry?.latest?.from_email
-    || selectedEntry?.latest?.to_emails.join(", ")
-    || selectedEntry?.latest?.to_email
-    || "External contact";
+  const selectedSender = selected
+    ? selected.customer.name
+    : selectedEntry?.latest?.direction === "outbound"
+      ? "Raptors Auto Group"
+      : selectedEntry?.latest?.from_email || selectedEntry?.customer?.name || "External contact";
+  const selectedSenderEmail = selected
+    ? selected.customer.email
+    : selectedEntry?.latest?.from_email || selectedEntry?.customer?.email || "";
+  const selectedContactEmail = selectedEntry?.customer?.email
+    || (selectedEntry?.latest?.direction === "outbound"
+      ? selectedEntry.latest.to_emails.join(", ") || selectedEntry.latest.to_email
+      : selectedEntry?.latest?.from_email)
+    || "—";
   const selectedMessage = selected?.enquiry.message || selectedEntry?.latest?.text_body || "No message content is available.";
+  const readerDate = selected
+    ? selected.enquiry.created_at
+    : selectedEntry?.latest?.sent_at ?? selectedEntry?.latest?.created_at ?? selectedEntry?.conversation.created_at;
+  const selectedCategory = selected ? enquiryCategory(selected.enquiry) : null;
+  const selectedOrigin = selected
+    ? selected.enquiry.source_path?.startsWith("/contact") ? "Contact" : selectedCategory === "general" ? "General Enquiry" : "Raptors Website"
+    : "External";
+  const timeline = buildMailTimeline({
+    communications,
+    notifications,
+    enquiryEvents,
+    omitCommunicationId: selected ? undefined : selectedEntry?.latest?.id,
+  });
+  const sourcingBudget = selected?.sourcing?.budget
+    ? [selected.sourcing.budget, selected.sourcing.budget_currency].filter(Boolean).join(" ")
+    : "";
+  const sourcingMaximum = selected?.sourcing?.budget_max
+    ? [selected.sourcing.budget_max, selected.sourcing.budget_currency].filter(Boolean).join(" ")
+    : "";
+  const sourcingRows = selected?.sourcing ? [
+    { label: "Make", value: selected.sourcing.make },
+    { label: "Model", value: selected.sourcing.model },
+    { label: "Variant or trim", value: selected.sourcing.variant },
+    { label: "Year or range", value: selected.sourcing.year_preference },
+    { label: "Budget", value: sourcingBudget || null },
+    { label: "Budget currency", value: !sourcingBudget && !sourcingMaximum ? selected.sourcing.budget_currency : null },
+    { label: "Maximum budget", value: sourcingMaximum || null },
+    { label: "Condition", value: selected.sourcing.condition },
+    { label: "Body style", value: selected.sourcing.body_style },
+    { label: "Mileage preference", value: selected.sourcing.mileage },
+    { label: "Color preference", value: selected.sourcing.color },
+    { label: "Destination", value: selected.sourcing.destination },
+    { label: "Destination country", value: selected.sourcing.destination_country },
+    { label: "Destination port", value: selected.sourcing.destination_port },
+    { label: "Preferred timeframe", value: selected.sourcing.timeframe },
+  ].filter((field): field is { label: string; value: string } => Boolean(field.value?.trim())) : [];
+  const canOpenPublicListing = Boolean(replyVehicle && ["available", "reserved", "sold"].includes(replyVehicle.status));
+  const inboundReplyTarget = [...communications].reverse().find((item) => item.direction === "inbound") ?? null;
+  const forwardTarget = communications.at(-1) ?? null;
+  const composeTarget = composeMode === "forward" ? forwardTarget : inboundReplyTarget;
+  const ownEmail = (process.env.EMAIL_FROM ?? "no-reply@raptors.local").trim().toLowerCase();
+  const replyTo = composeMode === "forward"
+    ? []
+    : [composeTarget?.from_email || selected?.customer.email || selectedEntry?.customer?.email || selectedEntry?.latest?.from_email || ""].filter(Boolean);
+  const replyCc = composeMode === "replyAll" && composeTarget
+    ? [
+      ...composeTarget.to_emails,
+      ...composeTarget.cc_emails,
+    ].filter((email) => email.toLowerCase() !== ownEmail && !replyTo.some((recipient) => recipient.toLowerCase() === email.toLowerCase()))
+    : [];
+  const replyRecipients = dedupeMailRecipientFields(replyTo, replyCc, []);
+  const quoteFrom = composeTarget
+    ? composeTarget.from_email
+      || (composeTarget.direction === "inbound" ? selected?.customer.email : ownEmail)
+      || selected?.customer.email
+      || "Customer"
+    : selected?.customer.email || "Customer";
+  const quoteSubject = composeTarget?.subject || selected?.enquiry.subject || selectedEntry?.conversation.subject || selectedSubject;
+  const quoteDate = composeTarget
+    ? dateTime(composeTarget.sent_at ?? composeTarget.created_at)
+    : selected?.enquiry.created_at ? dateTime(selected.enquiry.created_at) : "";
+  const quoteBody = composeTarget?.text_body || selected?.enquiry.message || selectedEntry?.latest?.text_body || "";
+  const initialQuoteHtml = composeMode !== "compose" && !selectedDraft
+    ? quoteEmailHtml({
+      mode: composeMode,
+      from: quoteFrom,
+      date: quoteDate,
+      subject: quoteSubject,
+      body: quoteBody,
+      bodyHtml: composeTarget?.html_body,
+    })
+    : "";
+  const initialQuoteText = composeMode !== "compose" && !selectedDraft
+    ? `\n\n-------- ${composeMode === "forward" ? "Forwarded message" : "Original message"} --------\nFrom: ${quoteFrom}\nDate: ${quoteDate}\nSubject: ${quoteSubject}\n\n${quoteBody}`
+    : "";
+  const subjectForCompose = composeMode === "reply" || composeMode === "replyAll"
+    ? replySubject(quoteSubject, "Re")
+    : composeMode === "forward" ? replySubject(quoteSubject, "Fwd") : "";
+  const readerHref = selectedEntry
+    ? mailHref(category, query, undefined, folder, selectedEntry.conversation.id)
+    : mailHref(category, query, undefined, folder);
+  const composerActionHref = (action: ComposeMode) => {
+    const url = new URL(readerHref, "http://raptors.local");
+    url.searchParams.set("compose", "1");
+    url.searchParams.set("mode", action);
+    return `${url.pathname}${url.search}`;
+  };
   return (
     <>
     <main className="min-h-screen bg-white font-sans text-charcoal lg:flex lg:h-dvh lg:min-h-0 lg:overflow-hidden">
@@ -415,11 +549,11 @@ export default async function MailPage({
           <Link href={routes.ceo.home} className="block" aria-label="Raptors CEO dashboard">
             <Image src={BRAND_LOGOS.onDark} alt="Raptors Auto Group" width={180} height={58} className="mx-auto h-14 w-44 object-contain" priority />
           </Link>
-          <Link href={mailHref(category, query, composerEnquiry?.enquiry.id, folder, undefined, undefined, true)} className="mt-6 flex h-[58px] w-full items-center justify-center gap-3 rounded-lg bg-crimson text-sm font-semibold text-white hover:bg-crimson-dark">
+          <Link href={mailHref(category, query, undefined, folder, undefined, undefined, true)} className="mt-6 flex h-[58px] w-full items-center justify-center gap-3 rounded-lg bg-crimson text-sm font-semibold text-white hover:bg-crimson-dark">
             <MailIcon name="compose" className="h-4 w-4" /> Compose
           </Link>
         </div>
-        <nav aria-label="Mail categories" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto pb-5 pt-2">
+        <nav aria-label="Mail categories" tabIndex={0} className="mail-sidebar-scroll min-h-0 flex-1 overflow-y-auto pb-5 pt-2">
           <Link href={mailHref("all", query)} aria-current={category === "all" && folder === "all" ? "page" : undefined}
             className={`mx-1 flex h-12 items-center gap-3 rounded-r-lg border-l-4 px-4 text-[13px] font-semibold ${category === "all" && folder === "all" ? "border-[#ef9e3f] bg-[#a82029] text-white" : "border-transparent text-white/80 hover:bg-white/10"}`}>
             <MailIcon name="mail" /><span className="flex-1">All Mail</span><span>{counts.all}</span>
@@ -451,10 +585,6 @@ export default async function MailPage({
             </div>
           </div>
         </nav>
-        <div aria-hidden="true" className="relative hidden h-[72px] shrink-0 overflow-hidden bg-[#1d2023] lg:block">
-          <Image src="/home/cc.jpg" alt="" fill sizes="(min-width: 1024px) 17.5vw, 320px" loading="eager" className="object-cover object-[65%_50%] opacity-55" />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#1d2023]/45 via-[#1d2023]/20 to-[#1d2023]/90" />
-        </div>
         <Link href={routes.ceo.home} className="flex shrink-0 items-center gap-3 border-t border-white/15 px-5 py-5 text-white hover:bg-white/5">
           <MailIcon name="globe" className="h-7 w-7" />
           <span><span className="block text-xs font-semibold">Raptors Auto Group</span><span className="mt-1 block text-[10px] text-white/60">Global Automotive Solutions</span></span>
@@ -552,132 +682,217 @@ export default async function MailPage({
 
           <section aria-label="Selected conversation" tabIndex={0} className="min-w-0 bg-white lg:h-full lg:min-h-0 lg:overflow-y-auto">
             {!selectedEntry ? <p className="p-7 text-sm text-slate">{folder === "drafts" ? "Select a draft to continue composing." : "Select a message to see its conversation."}</p> : (
-              <div className="px-5 pb-8 pt-5 sm:px-7">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e7eb] pb-5">
+              <div className="mx-auto max-w-[980px] px-5 pb-8 pt-5 sm:px-7 lg:px-9">
+                <header className="space-y-5 border-b border-platinum pb-5">
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${selected ? "bg-[#fbe8ea] text-crimson" : "bg-canvas text-charcoal"}`}>
+                          {selected ? ENQUIRY_CATEGORY_LABEL[enquiryCategory(selected.enquiry)] : "External"}
+                        </span>
+                        <span className="rounded-full bg-canvas px-3 py-1 text-[11px] font-medium text-slate">{selectedOrigin}</span>
+                        <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${selectedEntry.state?.is_read ? "bg-canvas text-slate" : "bg-[#fff4db] text-[#7a4d00]"}`}>
+                          {selectedEntry.state?.is_read ? "Read" : "Unread"}
+                        </span>
+                        {selected && <span className="font-mono text-[11px] text-slate">{selected.enquiry.reference}</span>}
+                      </div>
+                      <h1 className="mt-3 break-words font-display text-xl font-semibold leading-7 tracking-tight sm:text-2xl">{selectedSubject}</h1>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 xl:max-w-[460px] xl:justify-end">
+                      <MailConversationActions
+                        conversationId={selectedEntry.conversation.id}
+                        isRead={Boolean(selectedEntry.state?.is_read)}
+                        isStarred={Boolean(selectedEntry.state?.is_starred)}
+                        snoozed={Boolean(selectedEntry.state?.snoozed_until && Date.parse(selectedEntry.state.snoozed_until) > now)}
+                        archived={Boolean(selectedEntry.state?.archived_at)}
+                        trashed={Boolean(selectedEntry.state?.trashed_at)}
+                        spam={Boolean(selectedEntry.state?.spam_at)}
+                      />
+                      {selected && <Link href={routes.ceo.enquiry(selected.enquiry.id)} className="rounded-lg border border-platinum px-3 py-2 text-xs font-semibold hover:bg-canvas">Manage enquiry</Link>}
+                    </div>
+                  </div>
                   <div className="flex flex-wrap items-center gap-3">
-                    <h1 className="font-display text-xl font-bold">{selectedSubject}</h1>
-                    <span className={`rounded-lg border px-2 py-1 text-[10px] font-semibold ${selected ? "border-crimson/40 bg-crimson/5 text-crimson" : "border-[#dfe2e7] bg-[#f1f2f5] text-charcoal"}`}>
-                      {selected ? `Website – ${ENQUIRY_CATEGORY_LABEL[enquiryCategory(selected.enquiry)]}` : "External"}
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#ad222d] text-sm font-semibold text-white">
+                      {selectedSender.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?"}
                     </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {selectedEntry && <MailConversationActions
-                      conversationId={selectedEntry.conversation.id}
-                      isRead={Boolean(selectedEntry.state?.is_read)}
-                      isStarred={Boolean(selectedEntry.state?.is_starred)}
-                      snoozed={Boolean(selectedEntry.state?.snoozed_until && Date.parse(selectedEntry.state.snoozed_until) > now)}
-                      archived={Boolean(selectedEntry.state?.archived_at)}
-                      trashed={Boolean(selectedEntry.state?.trashed_at)}
-                      spam={Boolean(selectedEntry.state?.spam_at)}
-                    />}
-                    {selected && <Link href={routes.ceo.enquiry(selected.enquiry.id)} className="rounded-md border border-[#dfe2e7] px-2 py-1.5 text-xs font-semibold hover:bg-canvas">Manage enquiry</Link>}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-4 py-4">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#ad222d] text-sm font-semibold text-white">
-                    {selectedSender.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm"><span className="font-bold">{selectedSender}</span>
-                      {selectedEntry.customer?.email && <span className="text-xs text-slate"> &lt;{selectedEntry.customer.email}&gt;</span>}
-                    </p>
-                    <p className="mt-1 text-xs text-slate">{selected
-                      ? `via ${selected.enquiry.source_path?.startsWith("/contact") ? "Contact" : enquiryCategory(selected.enquiry) === "general" ? "General Enquiry" : "Raptors Website"}`
-                      : `To ${selectedEntry.latest?.to_emails.join(", ") || selectedEntry.latest?.to_email || "—"}`}
-                    </p>
-                  </div>
-                  <time className="text-xs text-slate" dateTime={selectedEntry.latest?.sent_at ?? selectedEntry.latest?.created_at ?? selectedEntry.conversation.created_at}>
-                    {dateTime(selectedEntry.latest?.sent_at ?? selectedEntry.latest?.created_at ?? selectedEntry.conversation.created_at)}
-                  </time>
-                </div>
-                {selected ? (
-                  <div className="grid gap-4 rounded-xl bg-[#f1f2f5] p-4 text-xs leading-6 sm:grid-cols-[auto_1fr_1fr]">
-                    <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#e6e8ed]"><MailIcon name="car" className="h-6 w-6" /></div>
-                    <div><h2 className="mb-1 text-xs font-bold">Customer Information</h2>
-                      <p>Name: &nbsp; {selected.customer.name}</p><p className="break-all">Email: &nbsp; {selected.customer.email}</p>
-                      {selected.customer.whatsapp && <p>Phone: &nbsp; {selected.customer.whatsapp}</p>}
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-semibold">{selectedSender}</p>
+                      {selectedSenderEmail && <p className="mt-0.5 break-all text-xs text-slate">{selectedSenderEmail}</p>}
+                      <p className="mt-1 text-xs text-slate">
+                        {selected ? `Source: ${selectedOrigin}` : `To ${selectedEntry.latest?.to_emails.join(", ") || selectedEntry.latest?.to_email || "—"}`}
+                      </p>
                     </div>
-                    <div className="sm:border-l sm:border-[#d5d9df] sm:pl-5"><h2 className="mb-1 text-xs font-bold">Enquiry Type</h2>
-                      <p>{ENQUIRY_CATEGORY_LABEL[enquiryCategory(selected.enquiry)]}</p>
-                      <p><span className="font-semibold">Reference:</span> {selected.enquiry.reference}</p>
-                      <p><span className="font-semibold">Status:</span> {ENQUIRY_STATUS_LABEL[selected.enquiry.status]}</p>
-                      <p><span className="font-semibold">Source:</span> {selected.enquiry.source_path?.startsWith("/contact") ? "Contact" : enquiryCategory(selected.enquiry) === "general" ? "General Enquiry" : "Raptors Website"}</p>
-                      {(selected.vehicle || selected.enquiry.vehicle_snapshot) && <p><span className="font-semibold">Vehicle:</span> {selected.vehicle ? vehicleTitle(selected.vehicle) : selected.enquiry.vehicle_snapshot}</p>}
-                    </div>
+                    {readerDate && <time className="text-xs text-slate" dateTime={readerDate}>{dateTime(readerDate)}</time>}
                   </div>
-                ) : (
-                  <div className="grid gap-4 rounded-xl bg-[#f1f2f5] p-4 text-xs leading-6 sm:grid-cols-2">
-                    <div><h2 className="mb-1 text-xs font-bold">Contact</h2>
-                      <p>{selectedEntry.customer?.name || "External recipient"}</p>
-                      <p className="break-all">{selectedEntry.customer?.email || selectedEntry.latest?.to_emails.join(", ") || selectedEntry.latest?.to_email || "—"}</p>
-                      {selectedEntry.customer?.whatsapp && <p>Phone: {selectedEntry.customer.whatsapp}</p>}
+                </header>
+
+                <section aria-label="Customer information" className="mt-5 rounded-xl border border-platinum bg-[#fbfbfc] p-4 sm:p-5">
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-slate">Customer information</h2>
+                  <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-xs text-slate">Name</dt>
+                      <dd className="mt-0.5 break-words font-medium">{selectedEntry.customer?.name || (selectedEntry.latest?.direction === "outbound" ? "External recipient" : selectedSender)}</dd>
                     </div>
-                    <div className="sm:border-l sm:border-[#d5d9df] sm:pl-5"><h2 className="mb-1 text-xs font-bold">Message</h2>
-                      <p>Direction: {selectedEntry.latest?.direction || "outbound"}</p>
-                      <p>Status: {selectedEntry.latest?.status || "—"}</p>
-                      <p>Source: External</p>
+                    <div>
+                      <dt className="text-xs text-slate">Email</dt>
+                      <dd className="mt-0.5 break-all font-medium">{selectedContactEmail}</dd>
                     </div>
-                  </div>
+                    {selectedEntry.customer?.whatsapp && (
+                      <div>
+                        <dt className="text-xs text-slate">Phone</dt>
+                        <dd className="mt-0.5 font-medium">{selectedEntry.customer.whatsapp}</dd>
+                      </div>
+                    )}
+                    {selected && (
+                      <>
+                        <div>
+                          <dt className="text-xs text-slate">Enquiry status</dt>
+                          <dd className="mt-0.5 font-medium">{ENQUIRY_STATUS_LABEL[selected.enquiry.status]}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-slate">Enquiry reference</dt>
+                          <dd className="mt-0.5 font-mono text-xs font-medium">{selected.enquiry.reference}</dd>
+                        </div>
+                      </>
+                    )}
+                  </dl>
+                </section>
+
+                {selectedCategory === "sourcing" && selected && (
+                  <section aria-label="Vehicle requirements" className="mt-5">
+                    <h2 className="font-display text-base font-semibold">Vehicle requirements</h2>
+                    {sourcingRows.length > 0 ? (
+                      <dl className="mt-3 grid gap-x-6 gap-y-4 rounded-xl border border-platinum p-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {sourcingRows.map(({ label, value }) => (
+                          <div key={label} className="min-w-0">
+                            <dt className="text-xs text-slate">{label}</dt>
+                            <dd className="mt-1 whitespace-pre-wrap break-words text-sm font-medium">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : <p className="mt-2 text-sm text-slate">No structured vehicle requirements were provided.</p>}
+                  </section>
                 )}
-                {selected && enquiryCategory(selected.enquiry) === "quote" && (
-                  <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
-                    <span className="font-semibold">Quotation workflow</span>
+
+                {(selectedCategory === "vehicle" || selectedCategory === "quote") && selected && (
+                  <section aria-label="Vehicle information" className="mt-5 overflow-hidden rounded-xl border border-platinum">
+                    <div className="flex items-center justify-between gap-3 border-b border-platinum px-4 py-3">
+                      <h2 className="font-display text-base font-semibold">Vehicle information</h2>
+                      {replyVehicle?.stock_number && <span className="font-mono text-xs text-slate">{replyVehicle.stock_number}</span>}
+                    </div>
+                    {replyVehicle ? (
+                      <>
+                        <MailVehiclePhoto
+                          src={replyImages.primary?.url ?? null}
+                          alt={vehicleTitle(replyVehicle)}
+                          make={replyVehicle.make ?? ""}
+                          model={replyVehicle.model ?? ""}
+                        />
+                        <div className="p-4 sm:p-5">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <h3 className="font-display text-lg font-semibold">{vehicleTitle(replyVehicle)}</h3>
+                              {replyVehicle.trim && <p className="mt-1 text-sm text-slate">{replyVehicle.trim}</p>}
+                            </div>
+                            {replyVehicle.price_cents > 0 && <p className="text-sm font-semibold tabular">{formatMoney({ cents: replyVehicle.price_cents, currency: replyVehicle.currency })}</p>}
+                          </div>
+                          <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-platinum pt-4 text-sm sm:grid-cols-3">
+                            <div><dt className="text-xs text-slate">Year</dt><dd className="mt-0.5 font-medium">{replyVehicle.year}</dd></div>
+                            <div><dt className="text-xs text-slate">Make</dt><dd className="mt-0.5 font-medium">{replyVehicle.make}</dd></div>
+                            <div><dt className="text-xs text-slate">Model</dt><dd className="mt-0.5 font-medium">{replyVehicle.model}</dd></div>
+                            {replyVehicle.trim && <div><dt className="text-xs text-slate">Trim / version</dt><dd className="mt-0.5 font-medium">{replyVehicle.trim}</dd></div>}
+                            {replyVehicle.stock_number && <div><dt className="text-xs text-slate">Vehicle reference</dt><dd className="mt-0.5 font-mono text-xs font-medium">{replyVehicle.stock_number}</dd></div>}
+                          </dl>
+                          {canOpenPublicListing && <Link href={routes.vehicle(replyVehicle.slug)} className="mt-4 inline-flex text-sm font-semibold text-crimson underline-offset-4 hover:underline">Open this vehicle listing</Link>}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="p-4 text-sm text-slate">{selected.enquiry.vehicle_snapshot || "The linked vehicle record is unavailable."}</p>
+                    )}
+                  </section>
+                )}
+
+                {selected && selectedCategory === "quote" && (
+                  <section aria-label="Quotation workflow" className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-platinum p-4">
+                    <h2 className="text-sm font-semibold">Quotation workflow</h2>
                     {linkedQuotes.length > 0
-                      ? linkedQuotes.map((quote) => <Link key={quote.id} href={routes.ceo.quote(quote.id)} className="rounded-md border border-[#dfe2e7] px-3 py-1.5 font-semibold hover:bg-canvas">{quote.number || `Draft v${quote.revision}`} · {quote.status}</Link>)
-                      : <Link href={routes.ceo.enquiry(selected.enquiry.id)} className="rounded-md border border-[#dfe2e7] px-3 py-1.5 font-semibold hover:bg-canvas">Open enquiry to prepare quotation</Link>}
-                  </div>
+                      ? linkedQuotes.map((quote) => <Link key={quote.id} href={routes.ceo.quote(quote.id)} className="rounded-lg border border-platinum px-3 py-2 text-xs font-semibold hover:bg-canvas">{quote.number || `Draft v${quote.revision}`} · {quote.status}</Link>)
+                      : <Link href={routes.ceo.enquiry(selected.enquiry.id)} className="rounded-lg border border-platinum px-3 py-2 text-xs font-semibold hover:bg-canvas">Open enquiry to prepare quotation</Link>}
+                  </section>
                 )}
-                {selected && selected.sourcing && SOURCING_FIELDS.some(([key]) => selected.sourcing?.[key]) && (
-                  <div className="mt-5 text-sm"><h2 className="font-semibold">Vehicle requirements</h2>
-                    <p className="mt-2 leading-6 text-slate">{SOURCING_FIELDS.filter(([key]) => selected.sourcing?.[key]).map(([key, label]) => `${label}: ${selected.sourcing?.[key]}`).join(" · ")}</p>
-                  </div>
+
+                {!selected && (
+                  <section aria-label="External message details" className="mt-5 rounded-xl border border-platinum bg-[#fbfbfc] p-4 text-sm">
+                    <p><span className="text-slate">Direction:</span> {selectedEntry.latest?.direction || "outbound"}</p>
+                    <p className="mt-1"><span className="text-slate">Delivery:</span> {selectedEntry.latest?.status || "—"}</p>
+                  </section>
                 )}
-                <div className="border-b border-[#e5e7eb] py-5">
-                  <p className="whitespace-pre-wrap text-sm leading-7">{selectedMessage}</p>
-                </div>
-                <div className="border-b border-[#e5e7eb] py-5">
-                  <h2 className="text-xs font-bold">Communication history</h2>
-                  {communications.length === 0 && notifications.length === 0 && <p className="mt-3 text-xs text-slate">No message history is recorded for this conversation.</p>}
-                  {communications.map((item) => (
-                    <div key={item.id} className="mt-4 rounded-lg bg-canvas p-4 text-sm">
-                      <p className="font-semibold">{item.subject || "(no subject)"} <span className="font-normal text-slate">· {item.direction} · {item.status}</span></p>
-                      <p className="mt-1 text-xs text-slate">{item.direction === "inbound" ? `From ${item.from_email || "external sender"}` : `To ${item.to_emails.join(", ") || item.to_email}`} · {dateTime(item.sent_at ?? item.created_at)}</p>
-                      <p className="mt-3 whitespace-pre-wrap leading-6">{item.text_body}</p>
-                      {item.error && <p className="mt-2 text-crimson">{item.error}</p>}
-                      {readingAttachments.filter((file) => file.communication_id === item.id).map((file) => (
-                        <a key={file.id} href={`/api/ceo/mail/attachments/${file.id}`} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#dfe2e7] bg-white px-3 py-2 text-xs font-medium hover:bg-canvas">
-                          <MailIcon name="attachment" className="h-4 w-4" /> {file.filename} · {Math.max(1, Math.round(file.byte_size / 1024))} KB
-                        </a>
+
+                <section aria-label="Message" className="mt-5">
+                  <h2 className="font-display text-base font-semibold">{selectedCategory === "sourcing" ? "Customer message / additional requirements" : "Message"}</h2>
+                  <div className="mt-3 rounded-xl border border-platinum bg-white px-4 py-5 sm:px-6">
+                    <p className="whitespace-pre-wrap break-words text-sm leading-7 text-charcoal">{selectedMessage}</p>
+                  </div>
+                </section>
+
+                <section aria-label="Communication history" className="mt-7 border-t border-platinum pt-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="font-display text-base font-semibold">Communication history</h2>
+                    {timeline.length > 0 && <span className="text-xs text-slate">{timeline.length} {timeline.length === 1 ? "event" : "events"}</span>}
+                  </div>
+                  {timeline.length === 0 && <p className="mt-3 rounded-lg bg-canvas px-4 py-3 text-sm text-slate">No communication or activity history is recorded.</p>}
+                  {timeline.length > 0 && (
+                    <ol className="mt-4 space-y-0 border-l border-platinum pl-4 sm:pl-5">
+                      {timeline.map((item) => (
+                        <li key={item.id} className="relative pb-5 last:pb-0">
+                          <span className="absolute -left-[1.34rem] top-1.5 h-2 w-2 rounded-full bg-crimson ring-4 ring-white sm:-left-[1.59rem]" />
+                          <div className="rounded-lg bg-[#fbfbfc] p-3 sm:p-4">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                              <h3 className="text-sm font-semibold">{item.title}</h3>
+                              <time className="text-xs text-slate" dateTime={item.at}>{dateTime(item.at)}</time>
+                            </div>
+                            {item.detail && <p className="mt-1 break-words text-xs text-slate">{item.detail}</p>}
+                            {item.body && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{item.body}</p>}
+                            {item.error && <p className="mt-2 whitespace-pre-wrap break-words text-xs text-crimson">{item.error}</p>}
+                          </div>
+                        </li>
                       ))}
-                    </div>
-                  ))}
-                  {notifications.filter((item) => !communications.some((message) => message.provider_id && message.provider_id === item.provider_id)).map((item) => (
-                    <p key={item.id} className="mt-3 text-xs text-slate">{item.subject} · {item.status} · {dateTime(item.at)}</p>
-                  ))}
-                </div>
-                <div className="border-b border-[#e5e7eb] py-4">
-                  <h2 className="flex items-center gap-2 text-xs font-bold"><MailIcon name="attachment" className="h-4 w-4" /> Attachments</h2>
-                  {readingAttachments.length === 0 && <p className="mt-2 text-xs text-slate">{selected ? "No attachments were submitted with this website enquiry." : "No files are attached to this message."}</p>}
-                </div>
-                <div className="mt-4 flex flex-wrap items-start gap-2">
-                  {selected && <details className="open:basis-full">
-                    <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg bg-crimson px-5 py-2.5 text-xs font-semibold text-white [&::-webkit-details-marker]:hidden"><MailIcon name="reply" className="h-4 w-4" /> Reply</summary>
-                    <div className="mt-5 rounded-xl border border-platinum p-4">
-                      <ReplyForm key={selected.enquiry.id} id={selected.enquiry.id} recipient={selected.customer.email}
-                        defaultSubject={`Re: ${selected.enquiry.subject || selected.enquiry.reference}`}
-                        siteUrl={env.siteUrl} customerName={selected.customer.name}
-                        vehicleTitle={replyVehicle ? vehicleTitle(replyVehicle) : null}
-                        vehicleReference={replyVehicle?.stock_number ?? null}
-                        vehiclePrice={replyVehicle ? formatMoney({ cents: replyVehicle.price_cents, currency: "USD" }, { cents: replyVehicle.price_cents % 100 !== 0 }) : null}
-                        vehicleStatus={replyVehicle ? STATUS_LABEL[replyVehicle.status] ?? replyVehicle.status : null}
-                        vehicleImageUrl={replyImages.primary?.url ?? null}
-                        vehicleGalleryImages={replyImages.additional}
-                        vehicleUrl={replyVehicle ? `${env.siteUrl.replace(/\/$/, "")}${routes.vehicle(replyVehicle.slug)}` : null}
-                        footer={footer} />
-                    </div>
-                  </details>}
-                  <button type="button" disabled title="Reply all is not available yet" className="flex items-center gap-2 rounded-lg border border-[#dfe2e7] px-4 py-2.5 text-xs font-semibold text-charcoal/50"><MailIcon name="replyAll" className="h-4 w-4" /> Reply All</button>
-                  <button type="button" disabled title="Forwarding is not available yet" className="flex items-center gap-2 rounded-lg border border-[#dfe2e7] px-4 py-2.5 text-xs font-semibold text-charcoal/50"><MailIcon name="forward" className="h-4 w-4" /> Forward</button>
+                    </ol>
+                  )}
+                </section>
+
+                <section aria-label="Attachments" className="mt-7 border-t border-platinum pt-5">
+                  <h2 className="flex items-center gap-2 font-display text-base font-semibold"><MailIcon name="attachment" className="h-4 w-4" /> Attachments</h2>
+                  {readingAttachments.length === 0 ? (
+                    <p className="mt-3 rounded-lg bg-canvas px-4 py-3 text-sm text-slate">No attachments are available for this conversation.</p>
+                  ) : (
+                    <ul className="mt-3 divide-y divide-platinum rounded-xl border border-platinum">
+                      {readingAttachments.map((file) => {
+                        const relatedMessage = communications.find((item) => item.id === file.communication_id);
+                        return (
+                          <li key={file.id} className="flex min-w-0 items-center gap-3 p-3 sm:p-4">
+                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-canvas text-[9px] font-bold uppercase text-slate">
+                              {file.mime_type.split("/")[1]?.replace("jpeg", "jpg") || "file"}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <a href={`/api/ceo/mail/attachments/${file.id}`} target="_blank" rel="noreferrer" className="block truncate text-sm font-semibold hover:text-crimson hover:underline">{file.filename}</a>
+                              <p className="mt-1 text-xs text-slate">
+                                {Math.max(1, Math.round(file.byte_size / 1024))} KB
+                                {relatedMessage?.subject ? ` · ${relatedMessage.subject}` : ""}
+                              </p>
+                            </div>
+                            <a href={`/api/ceo/mail/attachments/${file.id}`} target="_blank" rel="noreferrer" aria-label={`Open ${file.filename}`} className="shrink-0 rounded-lg border border-platinum px-3 py-2 text-xs font-semibold hover:bg-canvas">Open</a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+
+                <div className="mt-7 flex flex-wrap items-start gap-2 border-t border-platinum pt-5">
+                  <Link href={composerActionHref("reply")} className="flex items-center gap-2 rounded-lg bg-crimson px-5 py-2.5 text-xs font-semibold text-white hover:bg-crimson-dark"><MailIcon name="reply" className="h-4 w-4" /> Reply</Link>
+                  <Link href={composerActionHref("replyAll")} className="flex items-center gap-2 rounded-lg border border-[#dfe2e7] px-4 py-2.5 text-xs font-semibold hover:bg-canvas"><MailIcon name="replyAll" className="h-4 w-4" /> Reply All</Link>
+                  <Link href={composerActionHref("forward")} className="flex items-center gap-2 rounded-lg border border-[#dfe2e7] px-4 py-2.5 text-xs font-semibold hover:bg-canvas"><MailIcon name="forward" className="h-4 w-4" /> Forward</Link>
                   <button type="button" disabled title="Additional actions are not available yet" className="flex items-center gap-2 rounded-lg border border-[#dfe2e7] px-4 py-2.5 text-xs font-semibold text-charcoal/50">More <MailIcon name="arrow" className="h-4 w-4" /></button>
                 </div>
               </div>
@@ -688,13 +903,39 @@ export default async function MailPage({
     </main>
     {showComposer && (
       <MailComposer
+        key={`${selectedDraft?.id ?? "new"}:${composeMode}:${composeMode === "compose" ? "" : selectedEntry?.conversation.id ?? ""}`}
         draft={selectedDraft}
         attachments={draftAttachments}
         attachmentSources={attachmentSources}
-        enquiryId={selectedDraft?.enquiry_id ?? composerEnquiry?.enquiry.id ?? null}
-        customerName={selectedDraft?.customer_id ? customerMap.get(selectedDraft.customer_id)?.name ?? null : selected?.customer.name ?? null}
-        customerEmail={selectedDraft?.to_emails[0] ?? (composerEnquiry?.customer.email ?? null)}
-        defaultSubject={selectedDraft?.subject || (composerEnquiry ? `Re: ${composerEnquiry.enquiry.subject || composerEnquiry.enquiry.reference}` : "")}
+        enquiryId={selectedDraft
+          ? selectedDraft.enquiry_id
+          : composeMode === "compose" ? null : composerEnquiry?.enquiry.id ?? null}
+        conversationId={selectedDraft
+          ? selectedDraft.mail_conversation_id
+          : composeMode === "compose" ? null : selectedEntry?.conversation.id ?? null}
+        customerName={selectedDraft
+          ? selectedDraft.customer_id ? customerMap.get(selectedDraft.customer_id)?.name ?? null : null
+          : composeMode === "compose" ? null : composerEnquiry?.customer.name ?? selectedEntry?.customer?.name ?? null}
+        customerEmail={selectedDraft
+          ? selectedDraft.to_emails[0] ?? null
+          : composeMode === "reply" || composeMode === "replyAll"
+            ? replyRecipients.to[0] ?? null
+            : null}
+        defaultSubject={selectedDraft ? selectedDraft.subject : composeMode === "compose" ? "" : subjectForCompose}
+        defaultTo={composeMode === "reply" || composeMode === "replyAll" ? replyRecipients.to : []}
+        defaultCc={composeMode === "replyAll" ? replyRecipients.cc : []}
+        defaultBcc={composeMode === "replyAll" ? replyRecipients.bcc : []}
+        initialHtmlBody={initialQuoteHtml}
+        initialTextBody={initialQuoteText}
+        inReplyTo={selectedDraft
+          ? selectedDraft.in_reply_to
+          : composeMode === "reply" || composeMode === "replyAll" ? composeTarget?.message_id ?? null : null}
+        referencesHeader={selectedDraft
+          ? selectedDraft.references_header
+          : composeMode === "reply" || composeMode === "replyAll"
+            ? [composeTarget?.references_header, composeTarget?.message_id].filter(Boolean).join(" ").slice(0, 8000)
+            : null}
+        mode={composeMode}
         returnHref={selectedDraft ? mailHref("all", query, undefined, "drafts") : params.conversation && selectedEntry ? mailHref(category, query, undefined, folder, selectedEntry.conversation.id) : params.enquiry && selected ? mailHref(category, query, selected.enquiry.id) : mailHref(category, query, undefined, folder)}
       />
     )}

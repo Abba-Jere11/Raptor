@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { loadSavedVehicles } from "@/app/(public)/inventory/actions";
 import { PillButton } from "@/components/ui/Button";
+import { ContactBrandLockup } from "@/components/site/ContactBrandLockup";
 import { Drawer } from "@/components/ui/Drawer";
 import { HeartIcon, MenuIcon, WhatsAppIcon } from "@/components/ui/icons";
 import { Wordmark } from "@/components/ui/Wordmark";
@@ -21,7 +22,7 @@ function isActive(href: string, pathname: string) {
   return href === routes.home ? pathname === routes.home : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function PublicHeader({ nav, whatsapp }: Pick<PublicChromeData, "nav" | "whatsapp">) {
+export function PublicHeader({ nav, whatsapp, phoneDisplay, phoneTel }: Pick<PublicChromeData, "nav" | "whatsapp" | "phoneDisplay" | "phoneTel">) {
   const pathname = usePathname();
   const [menu, setMenu] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -29,6 +30,7 @@ export function PublicHeader({ nav, whatsapp }: Pick<PublicChromeData, "nav" | "
   const { ids } = useFavourites();
   const isHome = pathname === routes.home;
   const isInventory = pathname === routes.inventory;
+  const isContact = pathname === routes.contact;
   const editorialChrome = isHome || isInventory;
   const inCollection = isActive(routes.inventory, pathname);
   const showExplore = !inCollection && !isHome;
@@ -39,7 +41,7 @@ export function PublicHeader({ nav, whatsapp }: Pick<PublicChromeData, "nav" | "
     nav.find((item) => item.href === routes.about) ?? { href: `${routes.home}#about`, label: "About" },
     ...nav.filter((item) => item.href === routes.contact),
   ];
-  const navItems = editorialChrome ? homeNav : nav;
+  const navItems = editorialChrome || isContact ? homeNav : nav;
 
   useEffect(() => {
     const onScroll = () => {
@@ -52,26 +54,34 @@ export function PublicHeader({ nav, whatsapp }: Pick<PublicChromeData, "nav" | "
 
   return (
     <header className={cn("sticky top-0 z-40 border-b bg-white transition-colors duration-150", scrolled ? "border-platinum" : "border-transparent")}>
-      <div className={cn("shell flex items-center gap-3 md:gap-4", editorialChrome ? "h-[60px] md:h-16" : "h-[72px]")}>
+      <div className={cn("shell flex items-center gap-3 md:gap-4", isContact && "contact-shell", editorialChrome ? "h-[60px] md:h-16" : isContact ? "h-[60px] sm:h-[68px]" : "h-[72px]")}>
         <Link href={routes.home} className="shrink-0 rounded-md" aria-label="Raptors Auto Group, home">
-          <Wordmark bare className={editorialChrome ? "origin-left scale-[0.85]" : undefined} />
+          {isContact ? <ContactBrandLockup /> : <Wordmark bare className={editorialChrome ? "origin-left scale-[0.85]" : undefined} />}
         </Link>
         <nav aria-label="Main" className="mx-auto hidden lg:block">
           <ul className="flex items-center gap-8">
             {navItems.map((item) => (
               <li key={item.href}>
-                <NavLink item={item} pathname={pathname} isHome={editorialChrome} />
+                <NavLink item={item} pathname={pathname} isHome={editorialChrome || isContact} />
               </li>
             ))}
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-1.5 lg:ml-0">
-          {!editorialChrome && (
+          {!editorialChrome && !isContact && (
             <PillButton href={`${routes.home}#enquiry`} variant="primary" size="sm" className="hidden md:inline-flex">
               Enquiry
             </PillButton>
           )}
-          <button
+          {isContact && (
+            <a href={`tel:${phoneTel}`} className="hidden items-center gap-1.5 border-l border-[#c8102e] pl-3 text-[13px] font-semibold text-charcoal sm:inline-flex">
+              <svg aria-hidden viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="currentColor">
+                <path d="M5.2 2.5 8 2l1.2 3.2-1.8 1.5a12 12 0 0 0 5.9 5.9l1.5-1.8L18 12l-.5 2.8a2 2 0 0 1-2.2 1.6A14 14 0 0 1 3.6 4.7a2 2 0 0 1 1.6-2.2Z" />
+              </svg>
+              {phoneDisplay}
+            </a>
+          )}
+          {!isContact && <button
             type="button"
             onClick={() => setSavedOpen(true)}
             className={cn(
@@ -87,8 +97,8 @@ export function PublicHeader({ nav, whatsapp }: Pick<PublicChromeData, "nav" | "
                 {ids.length}
               </span>
             )}
-          </button>
-          {whatsapp && (
+          </button>}
+          {whatsapp && !isContact && (
             <a
               href={whatsappHref(whatsapp)}
               className="hidden h-10 w-10 items-center justify-center rounded-full text-charcoal hover:bg-platinum sm:flex"
@@ -102,7 +112,13 @@ export function PublicHeader({ nav, whatsapp }: Pick<PublicChromeData, "nav" | "
               Enquire Now
             </PillButton>
           )}
-          {showExplore && (
+          {isContact && (
+            <PillButton href={routes.contact} variant="primary" size="sm" arrow={false}
+              className="inline-flex h-[38px] px-4 text-xs">
+              Contact Us
+            </PillButton>
+          )}
+          {showExplore && !isContact && (
             <span className="ml-1 hidden md:block">
               <PillButton href={routes.inventory} variant="dark" size="sm">
                 Explore Collection
@@ -180,14 +196,13 @@ export function PublicFooter({
   whatsapp,
   phoneDisplay,
   phoneTel,
-  businessAddress,
   email,
   instagramUrl,
   websiteUrl,
   tagline,
 }: Pick<PublicChromeData, "footer" | "legalName" | "whatsapp" | "phoneDisplay" | "phoneTel" | "businessAddress" | "email" | "instagramUrl" | "websiteUrl" | "tagline">) {
   const pathname = usePathname();
-  const isHome = pathname === routes.home || pathname === routes.inventory;
+  const isHome = pathname === routes.home || pathname === routes.inventory || pathname === routes.contact;
   const company = footer.filter((item) => item.href !== routes.home && item.href !== routes.inventory);
   const homeCompany = [
     company.find((item) => item.href === routes.about) ?? { href: `${routes.home}#about`, label: "About" },
@@ -211,7 +226,8 @@ export function PublicFooter({
             <a href={`tel:${phoneTel}`} className={cn("w-fit hover:underline", isHome ? "hover:text-white" : "hover:text-charcoal")}>{phoneDisplay}</a>
             <a href={`mailto:${email}`} className={cn("w-fit hover:underline", isHome ? "hover:text-white" : "hover:text-charcoal")}>{email}</a>
             <a href={websiteUrl} className={cn("w-fit hover:underline", isHome ? "hover:text-white" : "hover:text-charcoal")}>raptorsag.com</a>
-            <span className="whitespace-pre-line">{businessAddress}</span>
+            <span className="whitespace-pre-line">Business Headquarters:Wisconsin</span>
+            <span className="whitespace-pre-line">Operations: Seattle Washington</span>
           </address>
           <a
             href={instagramUrl}

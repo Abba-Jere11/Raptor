@@ -18,7 +18,7 @@ export default async function AdminVehiclePage({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const { data: v } = await supabase.from("vehicles").select("*").eq("id", id).maybeSingle();
   if (!v) notFound();
-  const references = await loadActiveReferences(["make", "body", "fuel", "transmission", "drivetrain"]);
+  const references = await loadActiveReferences(["make", "body", "fuel", "transmission", "drivetrain", "condition"]);
   const { data: media } = await supabase.from("vehicle_media").select("*").eq("vehicle_id", id).order("sort_order");
   const { data: history } = await supabase
     .from("audit_log")

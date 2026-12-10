@@ -44,6 +44,7 @@ function refresh(vehicleId?: string) {
   if (vehicleId) {
     revalidatePath(routes.admin.vehicle(vehicleId));
     revalidatePath(routes.ceo.vehicle(vehicleId));
+    revalidatePath(routes.ceo.vehicleMedia(vehicleId));
   }
 }
 

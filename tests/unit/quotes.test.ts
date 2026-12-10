@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { Document } from "mupdf";
 import { STARTED_FIELD, botReason, parseEnquiry } from "@/lib/enquiries";
 import { escapeHtml, MERGE_FIELDS, mergeText, renderEmail, renderManualEmail } from "@/lib/email/render";
 import { formatMoney } from "@/lib/format";
 import { renderQuotationPdf } from "@/lib/pdf/QuotationPdf";
 import type { QuoteDocument } from "@/lib/quotes";
-import { parseDollars, quoteTotals, responseTimer } from "@/lib/quotes";
+import { parseDollars, parsePercent, quoteTotals, responseTimer } from "@/lib/quotes";
 
 describe("Milestone 6 email fields", () => {
   it("defines merge fields for order confirmation and progress updates", () => {
@@ -31,6 +32,57 @@ describe("quoteTotals", () => {
       totalCents: 102_000_00,
       localEstimateCents: 3_000_00,
     });
+  });
+
+  it("calculates the reference vehicle, fee, and percentage discount exactly", () => {
+    const totals = quoteTotals([
+      { kind: "vehicle", amount_cents: 29_500_000, quantity: 1, unit_price_cents: 29_500_000 },
+      { kind: "other", amount_cents: 550_000, quantity: 1, unit_price_cents: 550_000 },
+      { kind: "insurance", amount_cents: 200_000, quantity: 1, unit_price_cents: 200_000 },
+      { kind: "export_documents", amount_cents: 100_000, quantity: 1, unit_price_cents: 100_000 },
+      {
+        kind: "discount",
+        amount_cents: 1_517_500,
+        quantity: 1,
+        unit_price_cents: 0,
+        discount_percent_basis_points: 500,
+      },
+    ]);
+
+    expect(totals).toEqual({
+      subtotalCents: 30_350_000,
+      discountCents: 1_517_500,
+      totalCents: 28_832_500,
+      localEstimateCents: 0,
+    });
+  });
+
+  it("uses quantity times unit price, supports fixed discounts, and excludes local charges", () => {
+    const withoutFee = quoteTotals([
+      { kind: "vehicle", amount_cents: 29_500_000, quantity: 1, unit_price_cents: 29_500_000 },
+    ]);
+    const withFees = quoteTotals([
+      { kind: "vehicle", amount_cents: 29_500_000, quantity: 1, unit_price_cents: 29_500_000 },
+      { kind: "other", amount_cents: 600_000, quantity: 3, unit_price_cents: 200_000 },
+      { kind: "discount", amount_cents: 125_050, quantity: 1, unit_price_cents: 125_050, discount_percent_basis_points: null },
+    ], [{ estimate_cents: 4_000_000 }]);
+    const afterRemovingFee = quoteTotals([
+      { kind: "vehicle", amount_cents: 29_500_000, quantity: 1, unit_price_cents: 29_500_000 },
+      { kind: "discount", amount_cents: 125_050, quantity: 1, unit_price_cents: 125_050, discount_percent_basis_points: null },
+    ]);
+
+    expect(withoutFee).toMatchObject({ subtotalCents: 29_500_000, discountCents: 0, totalCents: 29_500_000 });
+    expect(withFees).toMatchObject({ subtotalCents: 30_100_000, discountCents: 125_050, totalCents: 29_974_950, localEstimateCents: 4_000_000 });
+    expect(afterRemovingFee).toMatchObject({ subtotalCents: 29_500_000, totalCents: 29_374_950 });
+  });
+
+  it("parses percentage discounts exactly to basis points", () => {
+    expect(parsePercent("5")).toBe(500);
+    expect(parsePercent("5.25")).toBe(525);
+    expect(parsePercent("100")).toBe(10000);
+    expect(parsePercent("100.01")).toBeNull();
+    expect(parsePercent("0")).toBeNull();
+    expect(parsePercent("2.345")).toBeNull();
   });
 });
 
@@ -294,8 +346,11 @@ describe("quotation PDF", () => {
         updated_at: "2026-11-10T00:00:00.000Z",
       },
       lines: [
-        { id: "l1", quote_id: "q", kind: "vehicle", label: "2020 Sample Make Model", amount_cents: 50_000_00, currency: "USD", position: 0 },
-        { id: "l2", quote_id: "q", kind: "ocean_freight", label: "Ocean freight", amount_cents: 2_000_00, currency: "USD", position: 1 },
+        { id: "l1", quote_id: "q", kind: "vehicle", label: "2020 Sample Make Model", amount_cents: 29_500_000, quantity: 1, unit_price_cents: 29_500_000, discount_percent_basis_points: null, currency: "USD", position: 0 },
+        { id: "l2", quote_id: "q", kind: "ocean_freight", label: "Shipping & Handling", amount_cents: 550_000, quantity: 1, unit_price_cents: 550_000, discount_percent_basis_points: null, currency: "USD", position: 1 },
+        { id: "l3", quote_id: "q", kind: "insurance", label: "Insurance", amount_cents: 200_000, quantity: 1, unit_price_cents: 200_000, discount_percent_basis_points: null, currency: "USD", position: 2 },
+        { id: "l4", quote_id: "q", kind: "export_documents", label: "Documentation & Handling", amount_cents: 100_000, quantity: 1, unit_price_cents: 100_000, discount_percent_basis_points: null, currency: "USD", position: 3 },
+        { id: "l5", quote_id: "q", kind: "discount", label: "Discount", amount_cents: 1_517_500, quantity: 1, unit_price_cents: 0, discount_percent_basis_points: 500, currency: "USD", position: 4 },
       ],
       local: [{ id: "c1", quote_id: "q", label: "Import duty", estimate_cents: null, currency: "USD", note: null, position: 0 }],
       customer: {
@@ -322,6 +377,8 @@ describe("quotation PDF", () => {
         model_reference_id: null,
         trim: null,
         body: null,
+        body_description: null,
+        body_source_value: null,
         fuel: null,
         transmission: null,
         drivetrain: null,
@@ -332,13 +389,20 @@ describe("quotation PDF", () => {
         mileage: 1000,
         title_status: "clean",
         location: "Miami, FL",
-        price_cents: 50_000_00,
+        price_cents: 29_500_000,
         currency: "USD",
         status: "available",
         export_ready: true,
         is_mock: false,
         description: null,
         features: [],
+        vehicle_condition: null,
+        mileage_unit: "mi",
+        horsepower: null,
+        horsepower_unit: "hp",
+        torque: null,
+        torque_unit: "lb-ft",
+        specifications: [],
         notes: null,
         version: 1,
         created_by: null,
@@ -368,11 +432,21 @@ describe("quotation PDF", () => {
         updated_at: "",
       },
       settings: { legal_name: "Raptors Auto Group", licence: null, city: "Miami" },
-      totals: { subtotalCents: 52_000_00, discountCents: 0, totalCents: 52_000_00, localEstimateCents: 0 },
+      totals: { subtotalCents: 30_350_000, discountCents: 1_517_500, totalCents: 28_832_500, localEstimateCents: 0 },
     };
     const pdf = await renderQuotationPdf(doc, { draft: true });
     expect(Buffer.isBuffer(pdf)).toBe(true);
     expect(pdf.subarray(0, 5).toString("utf8")).toBe("%PDF-");
     expect(pdf.byteLength).toBeGreaterThan(1_000);
+    const text = Document.openDocument(pdf, "application/pdf").loadPage(0).toStructuredText("").asText();
+    expect(text).toContain("CUSTOMER DETAILS");
+    expect(text).toContain("VEHICLE DETAILS");
+    expect(text).toContain("SHIPPING DETAILS");
+    expect(text).toContain("COST BREAKDOWN");
+    expect(text).toContain("Payment & Terms");
+    expect(text).toContain("Import duty");
+    expect(text).toContain("$303,500.00");
+    expect(text).toContain("$15,175.00");
+    expect(text).toContain("$288,325.00");
   }, 60_000);
 });

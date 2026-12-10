@@ -114,14 +114,19 @@ export function VehicleReferenceFields({
               {matchingMakes.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
               {allowManual && <option value={other}>Other - enter manually</option>}
             </Select>
+            {makes.length === 0 && (
+              <p className="text-xs text-amber-text">No active vehicle makes are configured. Ask the CEO or Administrator to add or activate a reference value.</p>
+            )}
             {homeLayout && <details className="text-xs text-slate">
               <summary className="cursor-pointer">Search makes</summary>
               <TextInput type="search" aria-label="Search makes" placeholder="Search makes" value={makeSearch}
                 onChange={(event) => setMakeSearch(event.target.value)} disabled={disabled} className="mt-1 h-11" />
             </details>}
             {make === other && <TextInput name={`${prefix}make`} aria-label="Other make" maxLength={120} required disabled={disabled} className={homeLayout ? "h-11" : undefined} />}
-            {allowManual && <input type="hidden" name={`${prefix}make_id`} value={makeTouched ? selectedMake?.id ?? "" : initialMakeId ?? ""} />}
-            {allowManual && <input type="hidden" name={`${prefix}make_manual`} value={makeIsManual ? "1" : "0"} />}
+            <input type="hidden" name={`${prefix}make_id`} value={makeTouched
+              ? selectedMake?.id ?? (make === initialMake ? initialMakeId ?? "" : "")
+              : initialMakeId ?? ""} />
+            <input type="hidden" name={`${prefix}make_manual`} value={makeIsManual ? "1" : "0"} />
           </div>
         )}
       </Field>
@@ -149,15 +154,20 @@ export function VehicleReferenceFields({
                 maxLength={120} disabled={disabled || !selectedMake} className="mt-1 h-11" />
             </details>}
             {model === other && <TextInput name={`${prefix}model`} aria-label="Other model" maxLength={120} required={required} disabled={disabled} className={homeLayout ? "h-11" : undefined} />}
-            {allowManual && <input type="hidden" name={`${prefix}model_id`} value={modelTouched
+            <input type="hidden" name={`${prefix}model_id`} value={modelTouched
               ? selectedModel?.id ?? (make === initialMake && model === initialModel ? initialModelId ?? "" : "")
-              : initialModelId ?? ""} />}
-            {allowManual && <input type="hidden" name={`${prefix}model_manual`} value={modelIsManual ? "1" : "0"} />}
+              : initialModelId ?? ""} />
+            <input type="hidden" name={`${prefix}model_manual`} value={modelIsManual ? "1" : "0"} />
             {selectedMake && !currentResult && <p className="text-xs">Loading models...</p>}
             {currentResult?.error && (
               <p role="alert" className="text-xs text-crimson">
                 {currentResult.error}{" "}
                 <button type="button" className="underline" onClick={() => setRetry((value) => value + 1)}>Retry</button>
+              </p>
+            )}
+            {selectedMake && currentResult && !currentResult.error && models.length === 0 && (
+              <p className="text-xs text-amber-text">
+                {modelSearch ? "No models match this search." : "No active models are configured for this make."}
               </p>
             )}
             {selectedMake && currentResult && !currentResult.error && (modelPage > 0 || currentResult.hasMore) && (

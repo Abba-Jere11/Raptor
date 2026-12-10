@@ -3,13 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
-import type { VehicleStatus } from "@/lib/db/types";
+import type { Vehicle, VehicleStatus } from "@/lib/db/types";
 import { routes } from "@/lib/routes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { validateVehicleReferences } from "@/lib/reference-data";
+import { canonicalBodyTypeReferenceName, validateVehicleReferences } from "@/lib/reference-data";
 import { loadActiveReferences } from "@/lib/reference-queries";
 import { parseVehicleCost, parseVehicleNumbers } from "@/lib/vehicle-input";
+import { sanitizeVehicleDescription } from "@/lib/vehicle-description";
 
 export type ActionState = { error?: string; ok?: string };
 
@@ -19,12 +20,13 @@ function text(form: FormData, key: string) {
 
 /** Description paragraphs and one feature per line, as shown on the public vehicle page. */
 function wording(form: FormData): { description: string | null; features: string[] } | string {
-  const description = String(form.get("description") ?? "").replace(/\r\n/g, "\n").trim();
+  const rawDescription = String(form.get("description") ?? "").replace(/\r\n/g, "\n");
+  const description = sanitizeVehicleDescription(rawDescription);
   const features = String(form.get("features") ?? "")
     .split(/\r?\n/)
     .map((line) => line.replace(/^[-•*]\s*/, "").trim())
     .filter(Boolean);
-  if (description.length > 4000) return "Keep the description under 4,000 characters.";
+  if (description.length > 20000) return "Keep the description under 20,000 characters.";
   if (features.length > 40) return "List at most 40 features.";
   if (features.some((f) => f.length > 120)) return "Keep each feature under 120 characters.";
   return { description: description || null, features };
@@ -32,23 +34,102 @@ function wording(form: FormData): { description: string | null; features: string
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((item, i) => item === b[i]);
 
-function vehicleFields(form: FormData, words: { description: string | null; features: string[] }, numbers: Exclude<ReturnType<typeof parseVehicleNumbers>, { error: string }>) {
+type VehicleSpecification = { name: string; value: string };
+type VehicleEditorValues = {
+  vehicle_condition: "new" | "pre_owned" | null;
+  mileage_unit: "mi" | "km";
+  horsepower: number | null;
+  horsepower_unit: "hp" | "PS" | "kW";
+  torque: number | null;
+  torque_unit: "lb-ft" | "Nm";
+  specifications: VehicleSpecification[];
+};
+
+function vehicleSpecifications(form: FormData): VehicleSpecification[] | string {
+  let value: unknown;
+  try {
+    value = JSON.parse(String(form.get("specifications") ?? "[]"));
+  } catch {
+    return "Vehicle specifications could not be read.";
+  }
+  if (!Array.isArray(value)) return "Vehicle specifications must be a list.";
+  const rows: VehicleSpecification[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || !("name" in item) || !("value" in item)
+      || typeof item.name !== "string" || typeof item.value !== "string") {
+      return "Every specification needs a name and value.";
+    }
+    const name = item.name.trim();
+    const specificationValue = item.value.trim();
+    if (!name && !specificationValue) continue;
+    if (!name || !specificationValue) return "Complete both the name and value for each specification.";
+    if (name.length > 120 || specificationValue.length > 2000) {
+      return "Specification names must be under 120 characters and values under 2,000 characters.";
+    }
+    rows.push({ name, value: specificationValue });
+  }
+  return rows;
+}
+
+function optionalInteger(form: FormData, key: string, label: string, max: number): number | null | string {
+  const raw = String(form.get(key) ?? "").trim();
+  if (!raw) return null;
+  if (!/^\d+$/.test(raw)) return `Enter a whole number for ${label}.`;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value > max) return `Enter a valid ${label}.`;
+  return value;
+}
+
+function vehicleEditorFields(form: FormData): VehicleEditorValues | { error: string } {
+  const vehicleCondition = String(form.get("vehicle_condition") ?? "") || null;
+  const mileageUnit = String(form.get("mileage_unit") ?? "mi");
+  const horsepowerUnit = String(form.get("horsepower_unit") ?? "hp");
+  const torqueUnit = String(form.get("torque_unit") ?? "lb-ft");
+  if (vehicleCondition && vehicleCondition !== "new" && vehicleCondition !== "pre_owned") return { error: "Choose New or Pre-owned vehicle condition." };
+  if (mileageUnit !== "mi" && mileageUnit !== "km") return { error: "Choose miles or kilometres." };
+  if (!["hp", "PS", "kW"].includes(horsepowerUnit)) return { error: "Choose a valid horsepower unit." };
+  if (torqueUnit !== "lb-ft" && torqueUnit !== "Nm") return { error: "Choose a valid torque unit." };
+  const horsepower = optionalInteger(form, "horsepower", "horsepower", 10000);
+  if (typeof horsepower === "string") return { error: horsepower };
+  const torque = optionalInteger(form, "torque", "torque", 100000);
+  if (typeof torque === "string") return { error: torque };
+  const specifications = vehicleSpecifications(form);
+  if (typeof specifications === "string") return { error: specifications };
+  return {
+    vehicle_condition: vehicleCondition as "new" | "pre_owned" | null,
+    mileage_unit: mileageUnit as "mi" | "km",
+    horsepower,
+    horsepower_unit: horsepowerUnit as "hp" | "PS" | "kW",
+    torque,
+    torque_unit: torqueUnit as "lb-ft" | "Nm",
+    specifications,
+  };
+}
+
+function vehicleFields(
+  form: FormData,
+  words: { description: string | null; features: string[] },
+  numbers: Exclude<ReturnType<typeof parseVehicleNumbers>, { error: string }>,
+  editor: VehicleEditorValues,
+) {
   return {
     ...words,
     ...numbers,
-    make: String(form.get("make") ?? ""),
-    model: String(form.get("model") ?? ""),
+    ...editor,
+    make: String(form.get("make") ?? "") || null,
+    model: String(form.get("model") ?? "") || null,
     make_manual: form.get("make_manual") === "1",
     model_manual: form.get("model_manual") === "1",
     make_reference_id: String(form.get("make_id") ?? "") || null,
     model_reference_id: String(form.get("model_id") ?? "") || null,
     trim: text(form, "trim") || null,
     body: String(form.get("body") ?? "") || null,
+    body_description: text(form, "body_description") || null,
     fuel: String(form.get("fuel") ?? "") || null,
     transmission: String(form.get("transmission") ?? "") || null,
     drivetrain: String(form.get("drivetrain") ?? "") || null,
     engine: text(form, "engine") || null,
-    power: text(form, "power") || null,
+    power: editor.horsepower === null ? text(form, "legacy_power") || null : `${editor.horsepower} ${editor.horsepower_unit}`,
     exterior: text(form, "exterior") || null,
     interior: text(form, "interior") || null,
     location: text(form, "location") || null,
@@ -63,12 +144,68 @@ function vehicleSelection(fields: ReturnType<typeof vehicleFields>) {
   };
 }
 
+type ContinueVehicle = Pick<Vehicle,
+  | "vin" | "year" | "make" | "model" | "make_manual" | "model_manual"
+  | "make_reference_id" | "model_reference_id" | "trim" | "body" | "body_description"
+  | "fuel" | "transmission" | "drivetrain" | "engine" | "power" | "horsepower"
+  | "horsepower_unit" | "torque" | "torque_unit" | "vehicle_condition" | "mileage"
+  | "mileage_unit" | "title_status" | "location" | "price_cents" | "description"
+  | "features" | "specifications" | "exterior" | "interior" | "export_ready"
+>;
+
+function retainExistingValues(form: FormData, current: ContinueVehicle) {
+  const retained = new FormData();
+  form.forEach((value, key) => retained.append(key, value));
+  const preserve = (key: string, value: string | number | null | undefined) => {
+    const submitted = retained.get(key);
+    if ((submitted === null || (typeof submitted === "string" && !submitted.trim()))
+      && value !== null && value !== undefined && String(value) !== "") {
+      retained.set(key, String(value));
+    }
+  };
+
+  preserve("vin", current.vin);
+  preserve("year", current.year);
+  preserve("make", current.make);
+  preserve("model", current.model);
+  preserve("make_manual", current.make_manual ? "1" : "");
+  preserve("model_manual", current.model_manual ? "1" : "");
+  preserve("make_id", current.make_reference_id);
+  preserve("model_id", current.model_reference_id);
+  preserve("trim", current.trim);
+  preserve("body", current.body);
+  preserve("body_description", current.body_description);
+  preserve("fuel", current.fuel);
+  preserve("transmission", current.transmission);
+  preserve("drivetrain", current.drivetrain);
+  preserve("engine", current.engine);
+  preserve("legacy_power", current.power);
+  preserve("horsepower", current.horsepower);
+  preserve("horsepower_unit", current.horsepower_unit);
+  preserve("torque", current.torque);
+  preserve("torque_unit", current.torque_unit);
+  preserve("vehicle_condition", current.vehicle_condition);
+  preserve("mileage", current.mileage);
+  preserve("mileage_unit", current.mileage_unit);
+  preserve("title_status", current.title_status);
+  preserve("location", current.location);
+  preserve("price", `${Math.floor(current.price_cents / 100)}.${String(current.price_cents % 100).padStart(2, "0")}`);
+  preserve("description", current.description);
+  preserve("features", (current.features ?? []).join("\n"));
+  preserve("specifications", JSON.stringify(current.specifications ?? []));
+  preserve("exterior", current.exterior);
+  preserve("interior", current.interior);
+  preserve("export_ready", current.export_ready ? "on" : "");
+  return retained;
+}
+
 function revalidateVehicle(id: string) {
   revalidatePath(routes.admin.vehicles);
   revalidatePath(routes.admin.vehicle(id));
   revalidatePath(routes.admin.today);
   revalidatePath(routes.ceo.vehicles);
   revalidatePath(routes.ceo.vehicle(id));
+  revalidatePath(routes.ceo.vehicleMedia(id));
   revalidatePath(routes.ceo.approvals);
   revalidatePath(routes.home);
   revalidatePath(routes.inventory);
@@ -76,12 +213,39 @@ function revalidateVehicle(id: string) {
 
 export async function createVehicle(_prev: ActionState, form: FormData): Promise<ActionState> {
   const { staff } = await requireStaff(["administrator", "ceo"]);
+  const intent = String(form.get("listing_action") ?? "publish");
+  if (intent !== "draft" && intent !== "publish" && intent !== "continue_to_photos") {
+    return { error: "Choose Save Draft, Continue to Photos, or Publish Listing." };
+  }
+  if (intent === "continue_to_photos" && staff.role !== "ceo") {
+    return { error: "Only the CEO can continue to vehicle media." };
+  }
+  const draft = intent === "draft" || intent === "continue_to_photos";
+  if (!draft && (
+    !String(form.get("year") ?? "").trim() ||
+    !String(form.get("make") ?? "").trim() ||
+    !String(form.get("model") ?? "").trim() ||
+    !String(form.get("price") ?? "").trim()
+  )) {
+    return { error: "Year, make, model, and vehicle price are required to publish a listing." };
+  }
   const words = wording(form);
   if (typeof words === "string") return { error: words };
-  const numbers = parseVehicleNumbers(form);
+  const numbers = parseVehicleNumbers(form, draft);
   if ("error" in numbers) return numbers;
-  const fields = vehicleFields(form, words, numbers);
-  const references = await loadActiveReferences(["make", "model", "body", "fuel", "transmission", "drivetrain"]);
+  const editor = vehicleEditorFields(form);
+  if ("error" in editor) return editor;
+  const fields = vehicleFields(form, words, numbers, editor);
+  if (!draft && (fields.year === null || !fields.make || !fields.model || !String(form.get("price") ?? "").trim())) {
+    return { error: "Year, make, model, and vehicle price are required to publish a listing." };
+  }
+  let references;
+  try {
+    references = await loadActiveReferences(["make", "model", "body", "fuel", "transmission", "drivetrain", "condition"]);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Approved reference values could not be loaded." };
+  }
+  fields.body = canonicalBodyTypeReferenceName(references, fields.body, fields) ?? fields.body;
   const referenceError = validateVehicleReferences(references, fields, undefined, vehicleSelection(fields));
   if (referenceError) return { error: referenceError };
   const supabase = await createClient();
@@ -90,12 +254,13 @@ export async function createVehicle(_prev: ActionState, form: FormData): Promise
     .insert({
       ...fields,
       created_by: staff.id,
-      status: "available",
+      status: draft ? "draft" : "available",
     })
     .select("id")
     .single();
   if (error || !data) return { error: error?.message ?? "The vehicle could not be created." };
   revalidateVehicle(data.id);
+  if (intent === "continue_to_photos") redirect(routes.ceo.vehicleMedia(data.id));
   redirect(staff.role === "ceo" ? routes.ceo.vehicle(data.id) : routes.admin.vehicle(data.id));
 }
 
@@ -107,25 +272,50 @@ export async function updateVehicle(id: string, currentStatus: VehicleStatus, _p
   if (currentStatus === "submitted" && staff.role !== "ceo") {
     return { error: "This vehicle is with the CEO. Withdraw the submission before editing." };
   }
-  const words = wording(form);
-  if (typeof words === "string") return { error: words };
-  const numbers = parseVehicleNumbers(form);
-  if ("error" in numbers) return numbers;
+  const intent = String(form.get("listing_action") ?? "save");
+  if (!["save", "draft", "publish", "continue_to_photos"].includes(intent)) {
+    return { error: "Choose a valid listing action." };
+  }
+  if (intent === "continue_to_photos" && staff.role !== "ceo") {
+    return { error: "Only the CEO can continue to vehicle media." };
+  }
   const supabase = await createClient();
-  const next = vehicleFields(form, words, numbers);
   const { data: current, error: currentError } = await supabase.from("vehicles")
-    .select("vin,year,make,model,make_manual,model_manual,make_reference_id,model_reference_id,price_cents,description,features,body,fuel,transmission,drivetrain")
+    .select("vin,year,make,model,make_manual,model_manual,make_reference_id,model_reference_id,trim,body,body_description,fuel,transmission,drivetrain,engine,power,horsepower,horsepower_unit,torque,torque_unit,vehicle_condition,mileage,mileage_unit,title_status,price_cents,description,features,specifications,exterior,interior,location,export_ready")
     .eq("id", id).single();
   if (currentError || !current) return { error: currentError?.message ?? "The vehicle could not be loaded." };
-  const references = await loadActiveReferences(["make", "model", "body", "fuel", "transmission", "drivetrain"]);
+  const submittedForm = intent === "continue_to_photos" ? retainExistingValues(form, current) : form;
+  const words = wording(submittedForm);
+  if (typeof words === "string") return { error: words };
+  const draft = intent === "draft" || ((intent === "save" || intent === "continue_to_photos") && currentStatus === "draft");
+  const allowIncomplete = draft || currentStatus === "withdrawn";
+  const numbers = parseVehicleNumbers(submittedForm, allowIncomplete);
+  if ("error" in numbers) return numbers;
+  const editor = vehicleEditorFields(submittedForm);
+  if ("error" in editor) return editor;
+  const next = vehicleFields(submittedForm, words, numbers, editor);
+  if (intent === "publish" && (next.year === null || !next.make || !next.model || !String(submittedForm.get("price") ?? "").trim())) {
+    return { error: "Year, make, model, and vehicle price are required to publish a listing." };
+  }
+  let references;
+  try {
+    references = await loadActiveReferences(["make", "model", "body", "fuel", "transmission", "drivetrain", "condition"]);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Approved reference values could not be loaded." };
+  }
+  next.body = canonicalBodyTypeReferenceName(references, next.body, next) ?? next.body;
   const referenceError = validateVehicleReferences(references, next, current, vehicleSelection(next));
   if (referenceError) return { error: referenceError };
 
   // CEO can edit consequential fields directly. Administrator still proposes them on live listings.
   if (staff.role === "ceo" || currentStatus === "draft" || currentStatus === "withdrawn") {
-    const { error } = await supabase.from("vehicles").update(next).eq("id", id);
+    const { error } = await supabase.from("vehicles").update({
+      ...next,
+      ...(intent === "publish" && currentStatus === "draft" ? { status: "available" as const } : {}),
+    }).eq("id", id);
     if (error) return { error: error.message };
     revalidateVehicle(id);
+    if (intent === "continue_to_photos") redirect(routes.ceo.vehicleMedia(id));
     return { ok: "Saved." };
   }
 
@@ -151,7 +341,7 @@ export async function updateVehicle(id: string, currentStatus: VehicleStatus, _p
         const { error } = await supabase.rpc("propose_vehicle_change", {
           p_vehicle_id: id,
           p_payload: payload,
-          p_reason: text(form, "change_reason") || "Consequential field change",
+          p_reason: text(submittedForm, "change_reason") || "Consequential field change",
         });
         if (error) return { error: error.message };
       }
@@ -166,6 +356,13 @@ export async function updateVehicle(id: string, currentStatus: VehicleStatus, _p
         drivetrain: next.drivetrain,
         engine: next.engine,
         power: next.power,
+        vehicle_condition: next.vehicle_condition,
+        mileage_unit: next.mileage_unit,
+        horsepower: next.horsepower,
+        horsepower_unit: next.horsepower_unit,
+        torque: next.torque,
+        torque_unit: next.torque_unit,
+        specifications: next.specifications,
         exterior: next.exterior,
         interior: next.interior,
         mileage: next.mileage,
@@ -176,12 +373,14 @@ export async function updateVehicle(id: string, currentStatus: VehicleStatus, _p
       .eq("id", id);
     if (error) return { error: error.message };
     revalidateVehicle(id);
+    if (intent === "continue_to_photos") redirect(routes.ceo.vehicleMedia(id));
     return { ok: "Saved. Price, identity and wording changes, if any, went to the CEO as an approval." };
   }
 
   const { error } = await supabase.from("vehicles").update(next).eq("id", id);
   if (error) return { error: error.message };
   revalidateVehicle(id);
+  if (intent === "continue_to_photos") redirect(routes.ceo.vehicleMedia(id));
   return { ok: "Saved." };
 }
 

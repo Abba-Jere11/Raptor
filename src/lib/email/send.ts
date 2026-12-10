@@ -36,6 +36,7 @@ async function deliver(
   attachments: Attachment[],
   cc: string[] = [],
   bcc: string[] = [],
+  headers: Record<string, string> = {},
 ): Promise<{ provider: Provider; providerId?: string; error?: string }> {
   const via = provider();
   const from = fromAddress();
@@ -50,6 +51,7 @@ async function deliver(
           to: toAddresses,
           ...(cc.length ? { cc } : {}),
           ...(bcc.length ? { bcc } : {}),
+          ...(Object.keys(headers).length ? { headers } : {}),
           subject,
           html,
           text,
@@ -69,6 +71,7 @@ async function deliver(
           To: toAddresses.map((email) => ({ Email: email })),
           Cc: cc.map((email) => ({ Email: email })),
           Bcc: bcc.map((email) => ({ Email: email })),
+          Headers: Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, [value]])),
           Subject: subject,
           HTML: html,
           Text: text,
@@ -93,8 +96,9 @@ export async function sendDirectCustomerEmail(args: {
   cc?: string[];
   bcc?: string[];
   attachments?: Attachment[];
+  headers?: Record<string, string>;
 }): Promise<DirectSendResult> {
-  const result = await deliver(args.to, args.subject, args.html, args.text, args.attachments ?? [], args.cc ?? [], args.bcc ?? []);
+  const result = await deliver(args.to, args.subject, args.html, args.text, args.attachments ?? [], args.cc ?? [], args.bcc ?? [], args.headers ?? {});
   if (result.error) {
     return { status: "failed", provider: result.provider, error: result.error };
   }

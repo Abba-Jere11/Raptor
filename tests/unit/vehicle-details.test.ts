@@ -33,8 +33,11 @@ describe("vehicle detail presentation helpers", () => {
       vehicleStats({
         year: 2024,
         mileage: 1250,
+        mileage_unit: "mi",
         engine: "V12",
         power: "",
+        horsepower: null,
+        horsepower_unit: "hp",
         transmission: "Automatic",
         drivetrain: null,
       }),
@@ -42,6 +45,24 @@ describe("vehicle detail presentation helpers", () => {
       { key: "mileage", label: "Mileage", value: "1,250 mi" },
       { key: "engine", label: "Engine", value: "V12" },
       { key: "transmission", label: "Transmission", value: "Automatic" },
+      { key: "year", label: "Year", value: "2024" },
+    ]);
+  });
+
+  it("uses structured horsepower and the selected mileage unit without changing legacy power", () => {
+    expect(vehicleStats({
+      year: 2024,
+      mileage: 1250,
+      mileage_unit: "km",
+      engine: null,
+      power: "Combined legacy power",
+      horsepower: 657,
+      horsepower_unit: "hp",
+      transmission: null,
+      drivetrain: null,
+    })).toEqual([
+      { key: "mileage", label: "Mileage", value: "1,250 km" },
+      { key: "power", label: "Power", value: "657 hp" },
       { key: "year", label: "Year", value: "2024" },
     ]);
   });

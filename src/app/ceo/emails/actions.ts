@@ -3,9 +3,11 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
+import type { MailDraft } from "@/lib/db/types";
 import { escapeHtml } from "@/lib/email/render";
-import { sendDirectCustomerEmail, type Attachment } from "@/lib/email/send";
-import { parseMailRecipients, safeMailFilename } from "@/lib/mail";
+import { customerEmailFooter, sendDirectCustomerEmail, type Attachment } from "@/lib/email/send";
+import { dedupeMailRecipientFields, parseMailRecipients, safeMailFilename } from "@/lib/mail";
+import { sanitizeMailHtml } from "@/lib/mail-content";
 import { BUCKETS } from "@/lib/media/files";
 import { ISSUED_BUCKET } from "@/lib/quote-document";
 import { routes } from "@/lib/routes";
@@ -131,22 +133,47 @@ export async function saveMailDraft(form: FormData): Promise<MailActionState> {
   const recipientError = to.error ?? cc.error ?? bcc.error;
   if (recipientError) return { error: recipientError };
 
+  const recipients = dedupeMailRecipientFields(to.addresses, cc.addresses, bcc.addresses);
+  const modeValue = formText(form, "compose_mode");
+  if (modeValue && !["compose", "reply", "replyAll", "forward"].includes(modeValue)) {
+    return { error: "Choose a valid email composition mode." };
+  }
+  const composeMode: MailDraft["compose_mode"] = modeValue === "reply" || modeValue === "replyAll" || modeValue === "forward"
+    ? modeValue
+    : "compose";
   const subject = formText(form, "subject");
   const textBody = String(form.get("message") ?? "");
+  const htmlBody = sanitizeMailHtml(String(form.get("html_body") ?? ""));
+  const inReplyTo = formText(form, "in_reply_to");
+  const referencesHeader = formText(form, "references_header");
   if (subject.length > 200) return { error: "Keep the subject under 200 characters." };
-  if (textBody.length > 10000) return { error: "Keep the message under 10,000 characters." };
-  const enquiryId = formText(form, "enquiry_id") || null;
+  if (textBody.length > 30000) return { error: "Keep the message under 30,000 characters." };
+  if (htmlBody.length > 200000) return { error: "Keep formatted message content under 200,000 characters." };
+  if (/[\r\n]/.test(inReplyTo) || /[\r\n]/.test(referencesHeader)
+    || inReplyTo.length > 998 || referencesHeader.length > 8000) {
+    return { error: "Email threading information is invalid or too long." };
+  }
+  let enquiryId = formText(form, "enquiry_id") || null;
   if (enquiryId && !UUID.test(enquiryId)) return { error: "The enquiry context could not be verified." };
+  let conversationId = formText(form, "conversation_id") || null;
+  if (conversationId && !UUID.test(conversationId)) return { error: "The conversation context could not be verified." };
 
-  let conversationId: string | null = null;
   let customerId: string | null = null;
   if (enquiryId) {
     const { data: conversation, error } = await admin.from("mail_conversations")
       .select("id,customer_id").eq("enquiry_id", enquiryId).maybeSingle();
     if (error) return { error: `Could not load the enquiry conversation: ${error.message}` };
     if (!conversation) return { error: "The enquiry conversation was not found." };
+    if (conversationId && conversationId !== conversation.id) return { error: "The enquiry and conversation do not match." };
     conversationId = conversation.id;
     customerId = conversation.customer_id;
+  } else if (conversationId) {
+    const { data: conversation, error } = await admin.from("mail_conversations")
+      .select("id,customer_id,enquiry_id").eq("id", conversationId).maybeSingle();
+    if (error) return { error: `Could not load the conversation: ${error.message}` };
+    if (!conversation) return { error: "The conversation could not be found." };
+    customerId = conversation.customer_id;
+    enquiryId = conversation.enquiry_id;
   }
 
   const record = {
@@ -154,17 +181,30 @@ export async function saveMailDraft(form: FormData): Promise<MailActionState> {
     mail_conversation_id: conversationId,
     enquiry_id: enquiryId,
     customer_id: customerId,
-    to_emails: to.addresses,
-    cc_emails: cc.addresses,
-    bcc_emails: bcc.addresses,
+    compose_mode: composeMode,
+    to_emails: recipients.to,
+    cc_emails: recipients.cc,
+    bcc_emails: recipients.bcc,
     subject,
     text_body: textBody,
+    html_body: htmlBody,
+    in_reply_to: inReplyTo || null,
+    references_header: referencesHeader || null,
     updated_at: new Date().toISOString(),
   };
   const result = draftId
     ? await admin.from("mail_drafts").update(record).eq("id", draftId).eq("created_by", staff.id).select("id,updated_at").maybeSingle()
     : await admin.from("mail_drafts").insert(record).select("id,updated_at").single();
-  if (result.error) return { error: `The draft could not be saved: ${result.error.message}` };
+  const saveError = result.error;
+  if (saveError) {
+    const compositionColumns = ["compose_mode", "html_body", "in_reply_to", "references_header"];
+    if (compositionColumns.some((column) => saveError.message.includes(`'${column}' column`))) {
+      return {
+        error: "Draft saving is unavailable because the connected database does not expose the rich-composition columns. Apply migration 20261209100000_raptors_mail_rich_composition.sql and refresh the schema cache, then retry. This message remains open.",
+      };
+    }
+    return { error: `The draft could not be saved: ${saveError.message}` };
+  }
   if (!result.data) return { error: "The draft no longer exists or is not available to your account." };
   revalidatePath(routes.ceo.mail);
   return { draftId: result.data.id, ok: "Draft saved." };
@@ -368,7 +408,12 @@ export async function sendMailDraft(id: string): Promise<MailActionState> {
     .eq("id", draft.id).eq("created_by", staff.id);
   if (linkedDraft.error) return { error: `Could not link the draft to its conversation: ${linkedDraft.error.message}` };
 
-  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#24272b;line-height:1.6"><div>${escapeHtml(draft.text_body).replace(/\r?\n/g, "<br>")}</div></body></html>`;
+  const signature = draft.compose_mode === "reply" || draft.compose_mode === "replyAll"
+    ? await customerEmailFooter()
+    : "";
+  const text = signature ? `${draft.text_body}\n\n--\n${signature}` : draft.text_body;
+  const bodyHtml = draft.html_body ? sanitizeMailHtml(draft.html_body) : escapeHtml(draft.text_body).replace(/\r?\n/g, "<br>");
+  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#24272b;line-height:1.6"><div>${bodyHtml}</div>${signature ? `<div style="margin-top:24px;color:#68717b;font-size:12px">--<br>${escapeHtml(signature)}</div>` : ""}</body></html>`;
   const fromEmail = process.env.EMAIL_FROM ?? "no-reply@raptors.local";
   const pending = existing
     ? await admin.from("customer_communications").update({
@@ -378,8 +423,10 @@ export async function sendMailDraft(id: string): Promise<MailActionState> {
         cc_emails: draft.cc_emails,
         bcc_emails: draft.bcc_emails,
         subject: draft.subject,
-        text_body: draft.text_body,
+        text_body: text,
         html_body: html,
+        in_reply_to: draft.in_reply_to,
+        references_header: draft.references_header,
         mail_conversation_id: conversationId,
         error: null,
         sent_at: null,
@@ -395,8 +442,10 @@ export async function sendMailDraft(id: string): Promise<MailActionState> {
         bcc_emails: draft.bcc_emails,
         from_email: fromEmail,
         direction: "outbound",
+        in_reply_to: draft.in_reply_to,
+        references_header: draft.references_header,
         subject: draft.subject,
-        text_body: draft.text_body,
+        text_body: text,
         html_body: html,
         provider: "none",
         sent_by: staff.id,
@@ -412,8 +461,12 @@ export async function sendMailDraft(id: string): Promise<MailActionState> {
     bcc: draft.bcc_emails,
     subject: draft.subject,
     html,
-    text: draft.text_body,
+    text,
     attachments: files,
+    headers: {
+      ...(draft.in_reply_to ? { "In-Reply-To": draft.in_reply_to } : {}),
+      ...(draft.references_header ? { References: draft.references_header } : {}),
+    },
   });
   const sentAt = new Date().toISOString();
   const update = await admin.from("customer_communications").update(delivered.status === "sent"

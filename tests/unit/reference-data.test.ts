@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { FormReferenceCategory, FormReferenceValue } from "@/lib/db/types";
-import { activeReferenceOptions, referenceMatches, validateDestinationReferences, validateVehicleReferences } from "@/lib/reference-data";
+import {
+  activeReferenceOptions,
+  canonicalBodyTypeReferenceName,
+  referenceMatches,
+  validateDestinationReferences,
+  validateVehicleReferences,
+  vehicleConditionReferenceValue,
+} from "@/lib/reference-data";
 
 function value(id: string, category: FormReferenceCategory, parent_id: string | null, active = true): FormReferenceValue {
   return { id, category, parent_id, active, name: id, parent_category: null, source_key: null, aliases: [], source_metadata: {}, created_at: "", updated_at: "" };
@@ -36,6 +43,9 @@ describe("dependent reference options", () => {
       { ...value("make-b", "make", null), name: "Make B" },
       { ...value("model-b", "model", "make-b"), name: "Model B" },
       { ...value("body-a", "body", null), name: "SUV" },
+      { ...value("body-others", "body", null), name: "Others" },
+      { ...value("condition-new", "condition", null), name: "New" },
+      { ...value("condition-used", "condition", null), name: "Pre-owned" },
     ];
     const base = { make: "Make A", model: "Model A", body: "SUV", fuel: null, transmission: null, drivetrain: null };
 
@@ -45,11 +55,42 @@ describe("dependent reference options", () => {
       expect(validateVehicleReferences(refs, base)).toBeNull();
     });
 
+    it("requires a per-vehicle description for Others and rejects it for other body types", () => {
+      expect(validateVehicleReferences(refs, { ...base, body: "Others" })).toContain("description");
+      expect(validateVehicleReferences(refs, { ...base, body: "Others", body_description: "Three-wheeler" })).toBeNull();
+      expect(validateVehicleReferences(refs, { ...base, body_description: "Three-wheeler" })).toContain("only allowed");
+    });
+
+    it("uses active database condition references and preserves unchanged legacy conditions", () => {
+      expect(vehicleConditionReferenceValue("Pre-owned")).toBe("pre_owned");
+      expect(vehicleConditionReferenceValue("Unknown")).toBeNull();
+      expect(validateVehicleReferences(refs, { ...base, vehicle_condition: "new" })).toBeNull();
+      const withoutNew = refs.filter((item) => item.name !== "New");
+      expect(validateVehicleReferences(withoutNew, { ...base, vehicle_condition: "new" })).toContain("active vehicle condition");
+      const legacy = { ...base, vehicle_condition: "new" as const };
+      expect(validateVehicleReferences(withoutNew, legacy, legacy)).toBeNull();
+    });
+
     it("preserves unchanged legacy values while validating changed values", () => {
       const legacy = { ...base, make: "Old Make", model: "Old Model", body: "Old Body" };
       expect(validateVehicleReferences(refs, legacy, legacy)).toBeNull();
       expect(validateVehicleReferences(refs, { ...legacy, model: "Model A" }, legacy)).toContain("model belonging");
       expect(validateVehicleReferences(refs, { ...legacy, body: null }, legacy)).toBeNull();
+    });
+
+    it("normalizes searchable aliases to their canonical body type when unambiguous", () => {
+      const bodyTypes = [
+        { ...value("sedan", "body", null), name: "Sedan", aliases: ["Saloon"] },
+        { ...value("minivan", "body", null), name: "Minivan", aliases: ["People Carrier", "Ute"] },
+        { ...value("mpv", "body", null), name: "MPV", aliases: ["People Carrier"] },
+        { ...value("pickup", "body", null), name: "Pickup Truck", aliases: ["Ute"] },
+        { ...value("utility", "body", null), name: "Coupe Utility", aliases: ["Ute"] },
+      ];
+
+      expect(canonicalBodyTypeReferenceName(bodyTypes, "Saloon", { make: null, model: null, trim: null })).toBe("Sedan");
+      expect(canonicalBodyTypeReferenceName(bodyTypes, "People Carrier", { make: null, model: "MPV", trim: null })).toBe("MPV");
+      expect(canonicalBodyTypeReferenceName(bodyTypes, "Ute", { make: null, model: "El Camino", trim: null })).toBe("Coupe Utility");
+      expect(canonicalBodyTypeReferenceName(bodyTypes, "Ute", { make: null, model: null, trim: null })).toBeNull();
     });
 
     it("allows manual make and model or a manual model under a selected make", () => {

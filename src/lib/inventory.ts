@@ -171,7 +171,7 @@ export function hasInventoryFilters(filters: InventoryFilters) {
   return Object.values(rest).some(Boolean) || filters.exportReady || filters.saved || filters.sort !== "newest";
 }
 
-/** Words for the make, model and trim search. Characters that would break a PostgREST filter are dropped. */
+/** Words for the make, model, body style and trim search. Characters that would break a PostgREST filter are dropped. */
 export function searchTerms(q: string) {
   return q
     .replace(/[,()%*\\:"'.]/g, " ")
@@ -235,7 +235,7 @@ export function clearedPath(filters: InventoryFilters) {
   return inventoryPath({ ...emptyFilters(), sort: filters.sort });
 }
 
-export function vehicleTitle(vehicle: { year: number; make: string; model: string; trim?: string | null }) {
+export function vehicleTitle(vehicle: { year: number | null; make: string | null; model: string | null; trim?: string | null }) {
   return [vehicle.year, vehicle.make, vehicle.model, vehicle.trim].filter(Boolean).join(" ");
 }
 

@@ -47,6 +47,7 @@ export async function CeoShell({
   largeTitle,
   active,
   actions,
+  quotationDashboard,
   children,
 }: {
   title: string;
@@ -54,6 +55,7 @@ export async function CeoShell({
   largeTitle?: boolean;
   active: string;
   actions?: React.ReactNode;
+  quotationDashboard?: boolean;
   children: React.ReactNode;
   role?: "ceo" | "administrator" | "sales" | "finance";
 }) {
@@ -219,6 +221,7 @@ export async function CeoShell({
       notificationCount={notificationCount}
       notifications={notifications.slice(0, 5)}
       actions={actions}
+      quotationDashboard={quotationDashboard}
     >
       {children}
     </CeoPortalFrame>

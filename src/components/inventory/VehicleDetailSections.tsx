@@ -63,15 +63,17 @@ function StatIcon({ name }: { name: VehicleStat["key"] }) {
 export function VehicleOverview({
   title,
   paragraphs,
+  descriptionHtml = "",
   features,
   supportingPhotos,
 }: {
   title: string;
   paragraphs: string[];
+  descriptionHtml?: string;
   features: string[];
   supportingPhotos: SupportingPhoto[];
 }) {
-  if (paragraphs.length === 0 && features.length === 0 && supportingPhotos.length === 0) return null;
+  if (!descriptionHtml && paragraphs.length === 0 && features.length === 0 && supportingPhotos.length === 0) return null;
   const highlights = features.slice(0, 5);
   return (
     <section aria-labelledby="overview-heading" className="shell mt-2">
@@ -82,7 +84,10 @@ export function VehicleOverview({
             The character behind the drive.
           </h2>
           <span aria-hidden className="mt-4 block h-0.5 w-10 bg-crimson" />
-          {paragraphs.length > 0 && (
+          {descriptionHtml ? (
+            <div className="vehicle-description mt-4 max-w-prose space-y-3 text-sm leading-5 text-charcoal [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+              dangerouslySetInnerHTML={{ __html: descriptionHtml }} />
+          ) : paragraphs.length > 0 && (
             <div className="mt-4 max-w-prose space-y-3 text-sm leading-5 text-charcoal">
               {paragraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{paragraph}</p>)}
             </div>

@@ -16,7 +16,7 @@ function applyFilters<Q>(query: Q, filters: InventoryFilters) {
     limit: (count: number) => Q;
   };
   for (const term of searchTerms(filters.q)) {
-    next = next.or(`make.ilike.%${term}%,model.ilike.%${term}%,trim.ilike.%${term}%`) as typeof next;
+    next = next.or(`make.ilike.%${term}%,model.ilike.%${term}%,body.ilike.%${term}%,trim.ilike.%${term}%`) as typeof next;
   }
   const eq = (column: string, value: string) => {
     if (value) next = next.eq(column, value) as typeof next;
@@ -158,7 +158,7 @@ export async function loadVehiclePage(slug: string): Promise<VehiclePage | null>
   const { data: vehicle, error } = await supabase
     .from("public_vehicles")
     .select(
-      "id, slug, stock_number, year, make, model, trim, body, fuel, transmission, drivetrain, engine, power, exterior, interior, mileage, title_status, location, price_cents, currency, export_ready, status, created_at, approved_at, description, features",
+      "id, slug, stock_number, year, make, model, trim, body, body_description, fuel, transmission, drivetrain, engine, power, exterior, interior, mileage, title_status, location, price_cents, currency, export_ready, status, created_at, approved_at, description, features, vehicle_condition, mileage_unit, horsepower, horsepower_unit, torque, torque_unit, specifications",
     )
     .eq("slug", slug)
     .maybeSingle();

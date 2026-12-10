@@ -10,12 +10,13 @@ import { PillButton, TextLink } from "@/components/ui/Button";
 import { StatusChip } from "@/components/ui/Chip";
 import { RAG_COMPANY } from "@/lib/company";
 import { env } from "@/lib/env";
-import { formatDate, formatMiles, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { titleStatusLabel, vehicleTitle } from "@/lib/inventory";
 import { loadPublicDestinations, type CatalogVehicle } from "@/lib/public-catalog";
 import { loadHome } from "@/lib/public-content";
 import { routes } from "@/lib/routes";
 import { loadActiveReferences } from "@/lib/reference-queries";
+import { formatVehicleMileage } from "@/lib/vehicle-details";
 
 const DESCRIPTION = "Discover premium and luxury vehicles at Raptors Auto Group. Explore our vehicle inventory, request a quotation, or let us source your preferred vehicle.";
 
@@ -141,7 +142,7 @@ function ValueStrip() {
 function FeaturedVehicle({ vehicle }: { vehicle: CatalogVehicle | null }) {
   const facts = vehicle
     ? [
-        { label: "Mileage", value: formatMiles(vehicle.mileage) },
+        { label: "Mileage", value: formatVehicleMileage(vehicle.mileage, vehicle.mileage_unit) },
         { label: "Transmission", value: vehicle.transmission },
         { label: "Drivetrain", value: vehicle.drivetrain },
       ].filter((fact): fact is { label: string; value: string } => Boolean(fact.value)).slice(0, 3)

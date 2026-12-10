@@ -1,11 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 
 const range = vi.hoisted(() => vi.fn());
+const searchQuery = vi.hoisted(() => ({
+  or: vi.fn(),
+  eq: vi.fn(),
+  gte: vi.fn(),
+  lte: vi.fn(),
+  order: vi.fn(),
+  limit: vi.fn(),
+}));
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ from: () => ({ select: () => ({ order: () => ({ range }) }) }) }),
+  createClient: async () => ({
+    from: () => ({
+      select: (columns: string) => columns === "*"
+        ? searchQuery
+        : { order: () => ({ range }) },
+    }),
+  }),
 }));
 
-import { loadFilterOptions } from "@/lib/public-catalog";
+import { loadFilterOptions, loadInventory } from "@/lib/public-catalog";
+import { parseInventorySearch } from "@/lib/inventory";
 
 describe("inventory filter options", () => {
   it("includes published vehicles beyond the first database page", async () => {
@@ -26,5 +41,17 @@ describe("inventory filter options", () => {
     range.mockResolvedValueOnce({ data: Array(1000).fill({}), error: null });
     range.mockResolvedValueOnce({ data: null, error: { message: "Failed to read options" } });
     await expect(loadFilterOptions()).rejects.toThrow("Failed to read options");
+  });
+
+  it("searches body style through the main inventory search query", async () => {
+    searchQuery.or.mockReturnValue(searchQuery);
+    searchQuery.order.mockReturnValue(searchQuery);
+    searchQuery.limit.mockResolvedValue({ data: [], count: 0, error: null });
+
+    await loadInventory(parseInventorySearch({ q: "SUV" }));
+
+    expect(searchQuery.or).toHaveBeenCalledWith(
+      "make.ilike.%SUV%,model.ilike.%SUV%,body.ilike.%SUV%,trim.ilike.%SUV%",
+    );
   });
 });

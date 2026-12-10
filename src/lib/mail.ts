@@ -9,6 +9,17 @@ export function parseMailRecipients(value: string) {
   return { addresses, error: null };
 }
 
+export function dedupeMailRecipientFields(to: string[], cc: string[], bcc: string[]) {
+  const seen = new Set<string>();
+  const unique = (values: string[]) => values.filter((value) => {
+    const normalized = value.toLowerCase();
+    if (seen.has(normalized)) return false;
+    seen.add(normalized);
+    return true;
+  });
+  return { to: unique(to), cc: unique(cc), bcc: unique(bcc) };
+}
+
 export function safeMailFilename(value: string) {
   const base = value.split(/[\\/]/).pop()?.replace(/[^\w.\- ()]+/g, "_").trim().slice(0, 180);
   return base || "attachment";

@@ -87,7 +87,110 @@
   }
 }
 
+@utility contact-shell {
+  max-width: none;
+  padding-left: clamp(20px, 4vw, 60px);
+  padding-right: clamp(20px, 3.2vw, 49px);
+}
+
 @layer utilities {
+  .contact-enquiry-form > div {
+    gap: 0;
+  }
+  .contact-enquiry-form .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #24272b;
+  }
+  .contact-enquiry-form input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]) {
+    height: 32px;
+    min-height: 32px;
+    border-radius: 5px;
+    border-color: #d3d7dd;
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+  .contact-enquiry-form textarea:not(.sr-only) {
+    min-height: 60px;
+    height: 60px;
+    border-radius: 5px;
+    border-color: #d3d7dd;
+    padding: 8px 12px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .contact-enquiry-form [aria-invalid="true"] {
+    border-color: #c8102e;
+  }
+  .vehicle-listing-reference .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #24272b;
+  }
+  .vehicle-listing-reference input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not(.sr-only),
+  .vehicle-listing-reference select {
+    height: 34px;
+    min-height: 34px;
+    border-radius: 6px;
+    border-color: #d1d5db;
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+  .vehicle-listing-reference textarea:not(.sr-only) {
+    min-height: 100px;
+    height: auto;
+    border-radius: 6px;
+    border-color: #d1d5db;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .vehicle-listing-reference [contenteditable="true"] {
+    min-height: 122px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .vehicle-listing-reference [role="toolbar"] {
+    min-height: 38px;
+    align-items: center;
+  }
+  .vehicle-listing-reference input[type="checkbox"].peer:checked + span > span {
+    transform: translateX(1.25rem);
+  }
+  .vehicle-listing-reference [data-spec-row] input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]) {
+    height: 28px;
+    min-height: 28px;
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+  .mail-composer-editor[data-empty="true"]::before {
+    color: var(--color-slate);
+    content: attr(data-placeholder);
+    pointer-events: none;
+  }
+  .mail-sidebar-scroll {
+    scrollbar-color: #454a50 #1d2023;
+    scrollbar-width: thin;
+  }
+  .mail-sidebar-scroll::-webkit-scrollbar {
+    width: 7px;
+  }
+  .mail-sidebar-scroll::-webkit-scrollbar-track {
+    background: #1d2023;
+  }
+  .mail-sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: #454a50;
+  }
+  .mail-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+    background: #60666d;
+  }
   .vehicle-detail-page .shell {
     max-width: calc(1600px + 40px);
     padding-inline: 20px;

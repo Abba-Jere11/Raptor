@@ -8,7 +8,12 @@ export default async function PublicLayout({ children }: { children: React.React
   const chrome = await loadChrome();
   return (
     <div className="flex min-h-screen flex-col">
-      <PublicHeader nav={chrome.nav} whatsapp={chrome.whatsapp} />
+      <PublicHeader
+        nav={chrome.nav}
+        whatsapp={chrome.whatsapp}
+        phoneDisplay={chrome.phoneDisplay}
+        phoneTel={chrome.phoneTel}
+      />
       <div className="flex-1">{children}</div>
       <PublicFooter
         footer={chrome.footer}

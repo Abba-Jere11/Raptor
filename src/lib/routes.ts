@@ -34,6 +34,7 @@ export const routes = {
     vehicles: "/ceo/vehicles",
     vehicleNew: "/ceo/vehicles/new",
     vehicle: (id: string) => `/ceo/vehicles/${id}`,
+    vehicleMedia: (id: string) => `/ceo/vehicles/${id}/media`,
     staff: "/ceo/staff",
     audit: "/ceo/audit",
     website: "/ceo/website",

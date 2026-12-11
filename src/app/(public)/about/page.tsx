@@ -4,6 +4,7 @@ import { JsonLd } from "@/components/site/JsonLd";
 import { env } from "@/lib/env";
 import { loadPublishedPage } from "@/lib/public-content";
 import { routes } from "@/lib/routes";
+import { PUBLIC_ROBOTS } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -34,5 +35,11 @@ export default async function AboutPage() {
 function meta(title: string, seoTitle: string | null, description: string | null, path: string): Metadata {
   const heading = seoTitle?.trim() || title;
   const text = description?.trim() || undefined;
-  return { title: heading, description: text, alternates: { canonical: path }, openGraph: { title: heading, description: text, url: path, type: "website" } };
+  return {
+    title: heading,
+    description: text,
+    alternates: { canonical: path },
+    robots: PUBLIC_ROBOTS,
+    openGraph: { title: heading, description: text, url: path, type: "website" },
+  };
 }

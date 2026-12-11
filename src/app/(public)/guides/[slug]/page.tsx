@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { formatDate } from "@/lib/format";
 import { loadGuide } from "@/lib/public-content";
 import { routes } from "@/lib/routes";
+import { PUBLIC_ROBOTS } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = guide.seo_title?.trim() || guide.title;
   const description = guide.seo_description?.trim() || guide.excerpt?.trim() || undefined;
   const path = routes.guide(guide.slug);
-  return { title, description, alternates: { canonical: path }, openGraph: { title, description, url: path, type: "article" } };
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    robots: PUBLIC_ROBOTS,
+    openGraph: { title, description, url: path, type: "article" },
+  };
 }
 
 export default async function GuidePage({ params }: Props) {

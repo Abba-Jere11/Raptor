@@ -8,13 +8,14 @@ import { VehicleCard } from "@/components/inventory/VehicleCard";
 import { clearedPath, filterChips, hasInventoryFilters, inventoryPath, MAX_LIMIT, PAGE_SIZE, parseInventorySearch, withoutChip } from "@/lib/inventory";
 import { loadFilterOptions, loadInventory } from "@/lib/public-catalog";
 import { routes } from "@/lib/routes";
+import { PUBLIC_ROBOTS } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { absolute: "Luxury & Premium Vehicle Inventory | Raptors Auto Group" },
   description: "Browse luxury and premium vehicles available from Raptors Auto Group. View specifications, pricing and vehicle details, or request a quotation.",
   alternates: { canonical: "https://raptorsag.com/inventory" },
-  robots: { index: true, follow: true },
+  robots: PUBLIC_ROBOTS,
   openGraph: { title: "Luxury & Premium Vehicle Inventory | Raptors Auto Group", description: "Browse luxury and premium vehicles available from Raptors Auto Group.", url: "https://raptorsag.com/inventory", type: "website", images: ["/opengraph-image.png"] },
   twitter: { card: "summary_large_image", title: "Luxury & Premium Vehicle Inventory | Raptors Auto Group", images: ["/opengraph-image.png"] },
 };

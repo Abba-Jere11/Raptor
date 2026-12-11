@@ -6,6 +6,7 @@ import { JsonLd } from "@/components/site/JsonLd";
 import { env } from "@/lib/env";
 import { loadPublishedPage, loadSettings, whatsappHref } from "@/lib/public-content";
 import { routes } from "@/lib/routes";
+import { PUBLIC_ROBOTS } from "@/lib/seo";
 import { RAG_COMPANY } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: "Contact Raptors Auto Group | Premium Vehicle Enquiries" },
     description,
     alternates: { canonical: "https://raptorsag.com/contact" },
-    robots: { index: true, follow: true },
+    robots: PUBLIC_ROBOTS,
     openGraph: { title: "Contact Raptors Auto Group", description, url: "https://raptorsag.com/contact", type: "website", images: ["/opengraph-image.png"] },
     twitter: { card: "summary_large_image", title: "Contact Raptors Auto Group", description, images: ["/opengraph-image.png"] },
   };

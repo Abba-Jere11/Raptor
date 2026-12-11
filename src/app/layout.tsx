@@ -16,12 +16,10 @@ export const metadata: Metadata = {
   title: { default: "Raptors Auto Group | Luxury & Premium Vehicles", template: "%s | Raptors Auto Group" },
   description: "Discover premium and luxury vehicles at Raptors Auto Group. Explore our vehicle inventory, request a quotation, or let us source your preferred vehicle.",
   category: "automotive",
-  alternates: { canonical: SITE_URL },
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
+  robots: { googleBot: { "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: SITE_URL,
     siteName: "Raptors Auto Group",
     title: "Raptors Auto Group | Luxury & Premium Vehicles",
     description: "Discover premium and luxury vehicles at Raptors Auto Group. Explore our vehicle inventory, request a quotation, or let us source your preferred vehicle.",

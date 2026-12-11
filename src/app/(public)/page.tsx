@@ -17,6 +17,7 @@ import { loadHome } from "@/lib/public-content";
 import { routes } from "@/lib/routes";
 import { loadActiveReferences } from "@/lib/reference-queries";
 import { formatVehicleMileage } from "@/lib/vehicle-details";
+import { PUBLIC_ROBOTS } from "@/lib/seo";
 
 const DESCRIPTION = "Discover premium and luxury vehicles at Raptors Auto Group. Explore our vehicle inventory, request a quotation, or let us source your preferred vehicle.";
 
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
   title: { absolute: "Raptors Auto Group | Luxury & Premium Vehicles" },
   description: DESCRIPTION,
   alternates: { canonical: "https://raptorsag.com/" },
-  robots: { index: true, follow: true },
+  robots: PUBLIC_ROBOTS,
   openGraph: {
     title: "Raptors Auto Group | Luxury & Premium Vehicles",
     description: DESCRIPTION,

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { signOutAction } from "@/app/auth/actions";
 
-export const metadata: Metadata = { title: "Not allowed" };
+export const metadata: Metadata = {
+  title: "Not allowed",
+  robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
+};
 
 export default function ForbiddenPage() {
   return (

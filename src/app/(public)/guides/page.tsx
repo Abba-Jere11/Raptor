@@ -5,6 +5,7 @@ import { Chip } from "@/components/ui/Chip";
 import { formatDate } from "@/lib/format";
 import { loadGuides } from "@/lib/public-content";
 import { routes } from "@/lib/routes";
+import { PUBLIC_ROBOTS } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
   title: "Guides",
   description: "Guides published by Raptors Auto Group.",
   alternates: { canonical: routes.guides },
+  robots: PUBLIC_ROBOTS,
   openGraph: { title: "Guides", description: "Guides published by Raptors Auto Group.", url: routes.guides },
 };
 

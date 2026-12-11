@@ -3,6 +3,7 @@ import { JsonLd } from "@/components/site/JsonLd";
 import { env } from "@/lib/env";
 import { loadFaqs } from "@/lib/public-content";
 import { routes } from "@/lib/routes";
+import { PUBLIC_ROBOTS } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
   title: "FAQs",
   description: "Questions and answers published by Raptors Auto Group.",
   alternates: { canonical: routes.faqs },
+  robots: PUBLIC_ROBOTS,
   openGraph: { title: "FAQs", description: "Questions and answers published by Raptors Auto Group.", url: routes.faqs },
 };
 

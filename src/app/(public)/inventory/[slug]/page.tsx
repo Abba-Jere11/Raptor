@@ -25,7 +25,7 @@ import { loadPublicDestinationRates, loadPublicDestinations, loadVehiclePage } f
 import { loadChrome, whatsappHref } from "@/lib/public-content";
 import { loadActiveReferences } from "@/lib/reference-queries";
 import { routes } from "@/lib/routes";
-import { SITE_URL } from "@/lib/seo";
+import { PUBLIC_ROBOTS, SITE_URL } from "@/lib/seo";
 import { groupVehicleFeatures, vehicleDisplayTitle, vehiclePhotoAlt, vehicleStats, vehicleSubtitle } from "@/lib/vehicle-details";
 import { formatVehicleMileage } from "@/lib/vehicle-details";
 import { sanitizeVehicleDescription } from "@/lib/vehicle-description";
@@ -45,10 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const page = await getVehicle(slug);
   if (!page) {
-    return {
-      title: "Vehicle not found",
-      robots: { index: false, follow: false },
-    };
+    return { title: "Vehicle not found" };
   }
 
   const { vehicle, photos } = page;
@@ -67,6 +64,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates: { canonical },
+    robots: PUBLIC_ROBOTS,
     openGraph: {
       type: "website",
       url: canonical,

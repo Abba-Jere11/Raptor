@@ -24,7 +24,7 @@ import {
   SearchableReferenceInput,
   SpecificationsBuilder,
 } from "@/app/admin/vehicles/VehicleListingFields";
-import type { FormReferenceValue, Vehicle, VehicleStatus } from "@/lib/db/types";
+import type { FormReferenceValue, StaffRole, Vehicle, VehicleStatus } from "@/lib/db/types";
 import { activeReferenceOptions, vehicleConditionReferenceValue } from "@/lib/reference-data";
 
 const empty = {
@@ -84,12 +84,13 @@ function FormSection({ letter, title, children, className = "", visualReference 
   );
 }
 
-export function VehicleForm({ vehicle, references, backHref = "/admin/vehicles", visualReference = false, continueToPhotos = false }: {
+export function VehicleForm({ vehicle, references, backHref = "/admin/vehicles", visualReference = false, continueToPhotos = false, role }: {
   vehicle?: Vehicle;
   references: FormReferenceValue[];
   backHref?: string;
   visualReference?: boolean;
   continueToPhotos?: boolean;
+  role?: StaffRole;
 }) {
   const action = vehicle ? updateVehicle.bind(null, vehicle.id, vehicle.status) : createVehicle;
   const [state, formAction, pending] = useActionState(action, {} as ActionState);
@@ -367,7 +368,7 @@ export function VehicleForm({ vehicle, references, backHref = "/admin/vehicles",
         </FormSection>
       </div>
 
-      {vehicle && (vehicle.status === "approved" || vehicle.status === "available" || vehicle.status === "reserved") && (
+      {vehicle && role !== "ceo" && (vehicle.status === "approved" || vehicle.status === "available" || vehicle.status === "reserved") && (
         <Field label="Reason for a change the CEO approves" hint="Required if an administrator changes price, VIN, year, make, model, description, or features.">
           {(id) => <TextInput id={id} name="change_reason" placeholder="Explain why this listing needs a change" />}
         </Field>

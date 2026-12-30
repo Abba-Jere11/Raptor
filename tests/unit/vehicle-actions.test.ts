@@ -104,7 +104,7 @@ describe("vehicle form actions", () => {
     }));
   });
 
-  it("saves a CEO vehicle once as a draft before redirecting to its media page", async () => {
+  it("saves a CEO vehicle once as a draft before redirecting to its edit page", async () => {
     mocks.requireStaff.mockResolvedValue({ staff: { id: "ceo-id", role: "ceo" } });
     const form = vehicleForm();
     form.set("listing_action", "continue_to_photos");
@@ -225,6 +225,31 @@ describe("vehicle form actions", () => {
         make_manual: true, model_manual: true, make_reference_id: null, model_reference_id: null }),
     }));
     expect(mocks.update).not.toHaveBeenCalledWith(expect.objectContaining({ make: "Unlisted Make" }));
+  });
+
+  it("lets the CEO save live listing description and price without an approval request", async () => {
+    mocks.requireStaff.mockResolvedValue({ staff: { id: "ceo-id", role: "ceo" } });
+    mocks.single.mockResolvedValue({
+      data: {
+        vin: null, year: 2020, make: "Make", model: "Model", make_manual: false, model_manual: false,
+        make_reference_id: "make-id", model_reference_id: "model-id", price_cents: 12345,
+        description: "Old description", features: ["Old feature"],
+        body: null, fuel: null, transmission: null, drivetrain: null,
+      },
+      error: null,
+    });
+    mocks.update.mockReturnValue({ eq: async () => ({ error: null }) });
+    const form = vehicleForm();
+    form.set("description", "Updated description");
+    form.set("features", "Updated feature");
+    form.set("price", "200");
+    expect(await updateVehicle("vehicle-id", "available", {}, form)).toEqual({ ok: "Saved." });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({
+      description: "<p>Updated description</p>",
+      features: ["Updated feature"],
+      price_cents: 20000,
+    }));
   });
 
   it("preserves unchanged legacy values while editing a vehicle", async () => {

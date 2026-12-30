@@ -1,25 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
-import type { MailAttachment } from "@/lib/db/types";
+import { bytesMatchDeclaredType, isMailAttachmentMime, normaliseBusinessMime } from "@/lib/documents/files";
 import { safeMailFilename } from "@/lib/mail";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function isAllowedMimeType(type: string): type is MailAttachment["mime_type"] {
-  return type === "application/pdf" || type === "image/jpeg" || type === "image/png" || type === "image/webp";
-}
-
-function bytesMatch(type: string, bytes: Uint8Array) {
-  if (type === "application/pdf") return new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-";
-  if (type === "image/png") return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
-  if (type === "image/jpeg") return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
-  if (type === "image/webp") return new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF"
-    && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP";
-  return false;
-}
 
 export async function POST(request: Request) {
   const { staff } = await requireStaff(["ceo"]);
@@ -33,13 +21,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Each attachment must be between 1 byte and 10 MB." }, { status: 413 });
   }
 
-  const mimeType = value.type.toLowerCase();
-  if (!isAllowedMimeType(mimeType)) {
-    return NextResponse.json({ error: "Only PDF, JPEG, PNG and WebP files are supported." }, { status: 415 });
+  const declared = value.type.toLowerCase();
+  const mimeType = declared === "image/webp" ? "image/webp" : normaliseBusinessMime(declared, value.name);
+  if (!isMailAttachmentMime(mimeType)) {
+    return NextResponse.json({ error: "Only PDF, Word, Excel, JPEG, PNG and WebP files are supported." }, { status: 415 });
   }
 
   const bytes = new Uint8Array(await value.arrayBuffer());
-  if (!bytesMatch(mimeType, bytes)) {
+  if (!bytesMatchDeclaredType(mimeType, bytes, value.name)) {
     return NextResponse.json({ error: "The file content does not match its declared file type." }, { status: 415 });
   }
 

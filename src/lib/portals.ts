@@ -38,6 +38,23 @@ export const CEO_NAV: PortalNavItem[] = [
   { section: "Inbox", label: "Orders", href: routes.ceo.orders },
   { section: "Inbox", label: "Payments", href: routes.ceo.payments },
   { section: "Business", label: "Quotations", href: routes.ceo.quotes },
+  {
+    section: "Business",
+    label: "Documents",
+    children: [
+      { label: "Documents Overview", href: routes.ceo.documents },
+      { label: "All Documents", href: routes.ceo.documentsLibrary },
+      { label: "Commercial Documents", href: `${routes.ceo.documentsLibrary}?category=commercial` },
+      { label: "Vehicle Documents", href: `${routes.ceo.documentsLibrary}?category=vehicle` },
+      { label: "Shipping & Export", href: `${routes.ceo.documentsLibrary}?category=shipping` },
+      { label: "Customer Documents", href: `${routes.ceo.documentsLibrary}?category=customer` },
+      { label: "Acquisition & Supplier Documents", href: `${routes.ceo.documentsLibrary}?category=acquisition` },
+      { label: "General Business Documents", href: `${routes.ceo.documentsLibrary}?category=general` },
+      { label: "Letters", href: `${routes.ceo.documentsLibrary}?category=letters` },
+      { label: "Templates", href: routes.ceo.documentTemplates },
+      { label: "Document Settings", href: routes.ceo.documentSettings },
+    ],
+  },
   { section: "Business", label: "Customers" },
   { section: "Business", label: "Vehicles", href: routes.ceo.vehicles },
   { section: "Business", label: "Shipments", href: routes.ceo.shipments },
@@ -49,7 +66,7 @@ export const CEO_NAV: PortalNavItem[] = [
   { section: "Administration", label: "Audit Log", href: routes.ceo.audit },
 ];
 
-const CEO_ONLY = new Set(["Approvals", "Staff & Roles", "Audit Log", "Website Content", "Emails"]);
+const CEO_ONLY = new Set(["Approvals", "Staff & Roles", "Audit Log", "Website Content", "Emails", "Documents"]);
 const SALES_HIDDEN = new Set([...CEO_ONLY, "Payments", "Fees & Pricing"]);
 const FINANCE_HIDDEN = new Set([...CEO_ONLY, "Website Content"]);
 

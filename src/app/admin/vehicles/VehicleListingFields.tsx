@@ -41,7 +41,7 @@ export function RichDescriptionEditor({ value, disabled = false, visualReference
     const editor = editorRef.current;
     if (!editor) return;
     editor.replaceChildren(cleanDescription(value));
-    setHtml(editor.innerHTML);
+    setHtml(value);
   }, [value]);
 
   const format = (command: string) => {

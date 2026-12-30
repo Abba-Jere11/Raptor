@@ -55,6 +55,14 @@ export const routes = {
     order: (id: string) => `/ceo/orders/${id}`,
     payments: "/ceo/payments",
     inbox: "/ceo/inbox",
+    documents: "/ceo/documents",
+    documentsLibrary: "/ceo/documents/library",
+    document: (id: string) => `/ceo/documents/library/${id}`,
+    documentPdf: (id: string) => `/ceo/documents/library/${id}/pdf`,
+    documentNew: "/ceo/documents/new",
+    documentUpload: "/ceo/documents/upload",
+    documentTemplates: "/ceo/documents/templates",
+    documentSettings: "/ceo/documents/settings",
   },
 } as const;
 

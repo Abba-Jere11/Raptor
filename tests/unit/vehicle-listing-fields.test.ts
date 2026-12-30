@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BodyTypeInput, SearchableReferenceInput } from "@/app/admin/vehicles/VehicleListingFields";
+import { BodyTypeInput, RichDescriptionEditor, SearchableReferenceInput } from "@/app/admin/vehicles/VehicleListingFields";
 import type { FormReferenceValue } from "@/lib/db/types";
 
 const reference = (id: string, category: FormReferenceValue["category"], name: string): FormReferenceValue => ({
@@ -52,6 +52,16 @@ describe("BodyTypeInput", () => {
     }));
 
     expect(markup).toContain('<option value="Sedan" selected="">Sedan</option>');
+  });
+});
+
+describe("RichDescriptionEditor", () => {
+  it("keeps the stored description in the submitted field", () => {
+    const markup = renderToStaticMarkup(createElement(RichDescriptionEditor, {
+      value: "<div>Original listing wording.</div>",
+    }));
+    expect(markup).toContain("<textarea name=\"description\"");
+    expect(markup).toContain("&lt;div&gt;Original listing wording.&lt;/div&gt;");
   });
 });
 

@@ -285,6 +285,9 @@ export type SiteSettings = {
   zelle_email: string | null;
   business_address: string | null;
   correspondence_address: string | null;
+  phone_display: string | null;
+  public_email: string | null;
+  website_url: string | null;
   default_deposit_cents: number | null;
   updated_at: string;
   updated_by: string | null;
@@ -842,9 +845,9 @@ export type MailAttachment = {
   communication_id: string | null;
   storage_path: string;
   filename: string;
-  mime_type: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+  mime_type: "application/pdf" | "image/jpeg" | "image/png" | "image/webp" | "application/msword" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "application/vnd.ms-excel" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   byte_size: number;
-  source_kind: "upload" | "quotation" | "invoice" | "vehicle_image";
+  source_kind: "upload" | "quotation" | "invoice" | "vehicle_image" | "business_document";
   source_record_id: string | null;
   created_at: string;
 };
@@ -960,6 +963,103 @@ export type OrderOverride = {
   reason: string;
   recorded_by: string;
   recorded_at: string;
+};
+
+export type DocumentCategory = {
+  id: string;
+  key: string;
+  label: string;
+  sort_order: number;
+  created_at: string;
+};
+
+export type DocumentTypeRow = {
+  id: string;
+  category_id: string;
+  key: string;
+  label: string;
+  layout_key: "letter" | "proforma" | "agreement" | "inspection" | "generic" | "quotation" | "invoice" | "receipt" | null;
+  number_kind: string | null;
+  workflow: "link" | "generated" | "upload" | "either";
+  requires: string[];
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+};
+
+export type DocumentTemplate = {
+  id: string;
+  layout_key: "letter" | "proforma" | "agreement" | "inspection" | "generic" | "quotation" | "invoice" | "receipt";
+  name: string;
+  terms: string | null;
+  closing: string | null;
+  signatory_name: string | null;
+  signatory_title: string | null;
+  active: boolean;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OfficeDocument = {
+  id: string;
+  reference: string | null;
+  title: string;
+  category_id: string;
+  type_id: string;
+  origin: "generated" | "upload";
+  status: "draft" | "pending_approval" | "approved" | "issued" | "sent" | "accepted" | "rejected" | "superseded" | "expired" | "archived" | "uploaded" | "available";
+  customer_id: string | null;
+  vehicle_id: string | null;
+  enquiry_id: string | null;
+  quote_id: string | null;
+  order_id: string | null;
+  payment_id: string | null;
+  shipment_id: string | null;
+  source_table: "quotes" | "invoices" | "receipts" | "vehicle_media" | "shipment_documents" | null;
+  source_id: string | null;
+  issue_date: string | null;
+  expiry_date: string | null;
+  description: string | null;
+  internal_notes: string | null;
+  current_version_id: string | null;
+  draft_version_id: string | null;
+  supersedes_id: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DocumentVersion = {
+  id: string;
+  document_id: string;
+  version_number: number;
+  status: "draft" | "issued" | "superseded";
+  storage_path: string | null;
+  mime_type: string | null;
+  byte_size: number | null;
+  sha256: string | null;
+  body_snapshot: Json;
+  letterhead_snapshot: Json | null;
+  template_id: string | null;
+  supersedes_id: string | null;
+  change_reason: string | null;
+  issued_at: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type DocumentActivity = {
+  id: string;
+  at: string;
+  actor_id: string | null;
+  action: string;
+  document_id: string;
+  version_id: string | null;
+  communication_id: string | null;
+  detail: Json;
 };
 
 export type AuditEntry = {
@@ -1096,6 +1196,12 @@ export type Database = {
       receipts: Table<Receipt, never, never>;
       reservations: Table<Reservation, never, never>;
       order_overrides: Table<OrderOverride, never, never>;
+      document_categories: Table<DocumentCategory, Partial<DocumentCategory> & Pick<DocumentCategory, "key" | "label" | "sort_order">, Partial<DocumentCategory>>;
+      document_types: Table<DocumentTypeRow, Partial<DocumentTypeRow> & Pick<DocumentTypeRow, "category_id" | "key" | "label" | "workflow" | "sort_order">, Partial<DocumentTypeRow>>;
+      document_templates: Table<DocumentTemplate, Partial<DocumentTemplate> & Pick<DocumentTemplate, "layout_key" | "name">, Partial<DocumentTemplate>>;
+      documents: Table<OfficeDocument, Partial<OfficeDocument> & Pick<OfficeDocument, "title" | "category_id" | "type_id" | "origin" | "status">, Partial<OfficeDocument>>;
+      document_versions: Table<DocumentVersion, Partial<DocumentVersion> & Pick<DocumentVersion, "document_id" | "version_number" | "status">, Partial<DocumentVersion>>;
+      document_activity: Table<DocumentActivity, Partial<DocumentActivity> & Pick<DocumentActivity, "action" | "document_id">, never>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -1216,6 +1322,9 @@ export type Database = {
       cancel_order: { Args: { p_id: string; p_reason: string }; Returns: Order };
       set_order_status: { Args: { p_id: string; p_status: OrderStatus }; Returns: Order };
       order_allows_step: { Args: { p_order_id: string; p_step: OrderOverrideStep }; Returns: boolean };
+      next_office_number: { Args: { p_kind: string }; Returns: string };
+      can_documents: { Args: Record<string, never>; Returns: boolean };
+      document_transition_ok: { Args: { p_from: string; p_to: string; p_origin: string }; Returns: boolean };
     };
     Enums: {
       staff_role: StaffRole;

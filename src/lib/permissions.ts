@@ -15,6 +15,7 @@ export const PERMISSION_AREAS: Array<{ area: string; access: Record<StaffRole, A
   { area: "Approvals", access: { ceo: "Full", administrator: "None", sales: "None", finance: "None" } },
   { area: "Website structure and media", access: { ceo: "Full", administrator: "Manage", sales: "None", finance: "None" } },
   { area: "Backups, security, system health", access: { ceo: "View", administrator: "Manage", sales: "None", finance: "None" } },
+  { area: "Business documents", access: { ceo: "Full", administrator: "None", sales: "None", finance: "None" } },
 ];
 
 export const ROLE_LABEL: Record<StaffRole, string> = {

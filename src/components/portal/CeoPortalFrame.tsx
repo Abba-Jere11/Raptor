@@ -42,6 +42,7 @@ function NavIcon({ label }: { label: string }) {
     Orders: "M4 7h16l-1 14H5L4 7zM8 7V5a4 4 0 0 1 8 0v2",
     Payments: "M3 5h18v14H3zM3 9h18M7 15h4",
     Quotations: "M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7",
+    Documents: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
     Customers: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM20 8v6M17 11h6",
     Vehicles: "M3 13l2-6h14l2 6v6h-3v-2H6v2H3zM5 13h14M7 16h.01M17 16h.01",
     Shipments: "M3 6h12v12H3zM15 10h4l3 3v5h-7zM7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { MailAttachment, MailDraft } from "@/lib/db/types";
 import { attachMailRecordFile, saveMailDraft, sendMailDraft, type MailAttachmentSource } from "@/app/ceo/emails/actions";
+import { searchDocumentsForMail } from "@/app/ceo/documents/actions";
 
 type ComposerAttachment = Pick<MailAttachment, "id" | "filename" | "mime_type" | "byte_size">;
 type ComposeMode = MailDraft["compose_mode"];
@@ -26,6 +27,7 @@ type Props = {
   referencesHeader?: string | null;
   mode?: ComposeMode;
   returnHref?: string;
+  initialRecordSources?: MailAttachmentSource[];
 };
 
 function plainTextHtml(value: string) {
@@ -75,6 +77,7 @@ export function MailComposer({
   referencesHeader = null,
   mode = "compose",
   returnHref = "/ceo/emails",
+  initialRecordSources = [],
 }: Props) {
   const router = useRouter();
   const composeMode = draft?.compose_mode ?? mode;
@@ -90,13 +93,13 @@ export function MailComposer({
     ? draft.to_emails
     : composeMode === "reply" || composeMode === "replyAll"
       ? defaultTo.length ? defaultTo : (customerEmail ? [customerEmail] : [])
-      : [];
+      : defaultTo;
   const initialCc = draft ? draft.cc_emails : composeMode === "replyAll" ? defaultCc : [];
   const initialBcc = draft ? draft.bcc_emails : composeMode === "replyAll" ? defaultBcc : [];
   const [to, setTo] = useState(initialTo.join(", "));
   const [cc, setCc] = useState(initialCc.join(", "));
   const [bcc, setBcc] = useState(initialBcc.join(", "));
-  const [subject, setSubject] = useState(draft ? draft.subject : composeMode === "compose" ? "" : defaultSubject);
+  const [subject, setSubject] = useState(draft ? draft.subject : defaultSubject);
   const [message, setMessage] = useState(draft ? draft.text_body : composeMode === "compose" ? "" : initialTextBody);
   const [htmlBody, setHtmlBody] = useState(initialHtml);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>(initialAttachments);
@@ -107,13 +110,15 @@ export function MailComposer({
   const [closePrompt, setClosePrompt] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<{ key: string; file: File }[]>([]);
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
-  const [pendingRecordSources, setPendingRecordSources] = useState<MailAttachmentSource[]>([]);
+  const [pendingRecordSources, setPendingRecordSources] = useState<MailAttachmentSource[]>(initialRecordSources);
+  const [documentQuery, setDocumentQuery] = useState("");
+  const [documentHits, setDocumentHits] = useState<{ id: string; label: string; details: string }[]>([]);
   const [busy, startTransition] = useTransition();
   const baselineRef = useRef({
     to: initialTo.join(", "),
     cc: initialCc.join(", "),
     bcc: initialBcc.join(", "),
-    subject: draft ? draft.subject : composeMode === "compose" ? "" : defaultSubject,
+    subject: draft ? draft.subject : defaultSubject,
     message: draft ? draft.text_body : composeMode === "compose" ? "" : initialTextBody,
     htmlBody: initialHtml,
     attachmentIds: initialAttachments.map((file) => file.id),
@@ -243,6 +248,22 @@ export function MailComposer({
     setPendingRecordSources((current) => [...current, source]);
     setSourceKey("");
     setDirty(true);
+    setStatus("");
+  };
+
+  const findDocuments = () => {
+    startTransition(async () => {
+      const hits = await searchDocumentsForMail(documentQuery);
+      setDocumentHits(hits);
+      if (!hits.length) setError("No stored documents matched that search.");
+    });
+  };
+
+  const attachOfficeDocument = (hit: { id: string; label: string; details: string }) => {
+    if (pendingRecordSources.some((item) => item.kind === "business_document" && item.id === hit.id)) return;
+    setPendingRecordSources((current) => [...current, { id: hit.id, kind: "business_document", label: hit.label, details: hit.details }]);
+    setDirty(true);
+    setError("");
     setStatus("");
   };
 
@@ -440,6 +461,27 @@ export function MailComposer({
                 Attach record
               </button>
             </div>
+          )}
+          <div className="flex flex-col gap-2 border-t border-[#e5e7eb] pt-3 sm:flex-row">
+            <label className="min-w-0 flex-1">
+              <span className="sr-only">Search documents to attach</span>
+              <input value={documentQuery} onChange={(event) => setDocumentQuery(event.target.value)} placeholder="Search documents to attach" className="h-10 w-full rounded-lg border border-[#dfe2e7] bg-white px-3 text-sm" />
+            </label>
+            <button type="button" onClick={findDocuments} disabled={busy} className="rounded-lg border border-[#dfe2e7] px-4 py-2 text-sm font-semibold hover:bg-[#f4f5f6] disabled:opacity-50">
+              Attach from Documents
+            </button>
+          </div>
+          {documentHits.length > 0 && (
+            <ul aria-label="Document search results" className="space-y-1">
+              {documentHits.map((hit) => (
+                <li key={hit.id}>
+                  <button type="button" onClick={() => attachOfficeDocument(hit)} className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-[#f4f5f6]">
+                    <span className="font-semibold">{hit.label}</span>
+                    <span className="ml-2 text-slate">{hit.details}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
           {(attachments.some((file) => !removedAttachmentIds.includes(file.id)) || pendingFiles.length > 0 || pendingRecordSources.length > 0) && (
             <ul aria-label="Attachments" className="space-y-2 border-t border-[#e5e7eb] pt-3">

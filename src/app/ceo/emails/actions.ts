@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
-import type { MailDraft } from "@/lib/db/types";
+import type { MailAttachment, MailDraft } from "@/lib/db/types";
 import { escapeHtml } from "@/lib/email/render";
 import { customerEmailFooter, sendDirectCustomerEmail, type Attachment } from "@/lib/email/send";
 import { dedupeMailRecipientFields, parseMailRecipients, safeMailFilename } from "@/lib/mail";
@@ -12,10 +12,11 @@ import { BUCKETS } from "@/lib/media/files";
 import { ISSUED_BUCKET } from "@/lib/quote-document";
 import { routes } from "@/lib/routes";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 export type MailActionState = { ok?: string; error?: string; draftId?: string; conversationId?: string };
 export type MailStateAction = "read" | "unread" | "star" | "unstar" | "snooze" | "unsnooze" | "archive" | "trash" | "spam" | "restore";
-export type MailAttachmentSourceKind = "quotation" | "invoice" | "vehicle_image";
+export type MailAttachmentSourceKind = "quotation" | "invoice" | "vehicle_image" | "business_document";
 export type MailAttachmentSource = {
   id: string;
   kind: MailAttachmentSourceKind;
@@ -24,7 +25,7 @@ export type MailAttachmentSource = {
 };
 export type MailAttachmentResult = {
   error?: string;
-  attachment?: { id: string; filename: string; mime_type: "application/pdf" | "image/jpeg" | "image/png" | "image/webp"; byte_size: number };
+  attachment?: { id: string; filename: string; mime_type: MailAttachment["mime_type"]; byte_size: number };
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,7 +41,7 @@ export async function attachMailRecordFile(
   sourceRecordId: string,
 ): Promise<MailAttachmentResult> {
   const { staff } = await requireStaff(["ceo"]);
-  if (!["quotation", "invoice", "vehicle_image"].includes(sourceKind)) return { error: "Unsupported attachment source." };
+  if (!["quotation", "invoice", "vehicle_image", "business_document"].includes(sourceKind)) return { error: "Unsupported attachment source." };
   if (!UUID.test(draftId) || !UUID.test(sourceRecordId)) return { error: "The draft or record could not be verified." };
   const admin = createAdminClient();
   const { data: draft, error: draftError } = await admin.from("mail_drafts").select("id")
@@ -51,7 +52,7 @@ export async function attachMailRecordFile(
   let bucket: string;
   let storagePath: string;
   let filename: string;
-  let mimeType: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+  let mimeType: MailAttachment["mime_type"];
   if (sourceKind === "quotation") {
     const { data: quote, error } = await admin.from("quotes").select("id,number,pdf_path")
       .eq("id", sourceRecordId).maybeSingle();
@@ -70,7 +71,7 @@ export async function attachMailRecordFile(
     storagePath = invoice.pdf_path;
     filename = safeMailFilename(`${invoice.number || "invoice"}.pdf`);
     mimeType = "application/pdf";
-  } else {
+  } else if (sourceKind === "vehicle_image") {
     const { data: media, error } = await admin.from("vehicle_media")
       .select("id,vehicle_id,kind,status,visibility,mime_type,rendition_path,thumb_path")
       .eq("id", sourceRecordId).maybeSingle();
@@ -95,6 +96,32 @@ export async function attachMailRecordFile(
     else return { error: "The vehicle image format is not supported." };
     bucket = BUCKETS.renditions;
     filename = safeMailFilename(`vehicle-${vehicle.year}-${vehicle.make}-${vehicle.model}.${extension || "webp"}`);
+  } else {
+    const { data: officeDocument, error } = await admin.from("documents").select("id, title, reference, current_version_id, status")
+      .eq("id", sourceRecordId).maybeSingle();
+    if (error) return { error: `Could not load document: ${error.message}` };
+    if (!officeDocument?.current_version_id) return { error: "That document has no file to attach." };
+    const { data: version, error: versionError } = await admin.from("document_versions")
+      .select("storage_path, mime_type, byte_size").eq("id", officeDocument.current_version_id).maybeSingle();
+    if (versionError) return { error: `Could not load document file: ${versionError.message}` };
+    if (!version?.storage_path || !version.mime_type) return { error: "Issue or upload the document before attaching it." };
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"].includes(version.mime_type)) {
+      return { error: "This file type cannot be attached to email." };
+    }
+    bucket = "business-documents";
+    storagePath = version.storage_path;
+    mimeType = version.mime_type as MailAttachment["mime_type"];
+    const extensionByMime: Record<string, string> = {
+      "application/pdf": ".pdf",
+      "image/jpeg": ".jpg",
+      "image/png": ".png",
+      "image/webp": ".webp",
+      "application/msword": ".doc",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+      "application/vnd.ms-excel": ".xls",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    };
+    filename = safeMailFilename(`${officeDocument.reference || officeDocument.title}${extensionByMime[mimeType] ?? ""}`);
   }
 
   const { data: file, error: downloadError } = await admin.storage.from(bucket).download(storagePath);
@@ -478,6 +505,21 @@ export async function sendMailDraft(id: string): Promise<MailActionState> {
 
   const finalized = await finalizeSentDraft(admin, staff.id, draft.id, pending.data.id, conversationId, draft.subject, sentAt);
   if (finalized.error) return finalized;
+  const officeAttachments = (attachments ?? []).filter((file) => file.source_kind === "business_document" && file.source_record_id);
+  if (officeAttachments.length) {
+    const supabase = await createClient();
+    for (const file of officeAttachments) {
+      await supabase.from("document_activity").insert({
+        actor_id: staff.id,
+        action: "emailed",
+        document_id: file.source_record_id!,
+        communication_id: pending.data.id,
+        detail: { to: draft.to_emails, subject: draft.subject },
+      });
+      await supabase.from("documents").update({ status: "sent", updated_by: staff.id }).eq("id", file.source_record_id!).eq("status", "issued");
+    }
+    revalidatePath(routes.ceo.documents);
+  }
   revalidatePath(routes.ceo.mail);
   return { ok: "Email sent and saved to Sent.", conversationId };
 }

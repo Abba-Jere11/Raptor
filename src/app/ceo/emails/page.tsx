@@ -154,7 +154,7 @@ const FOLDERS: { value: MailFolder; label: string; icon: string }[] = [
 export default async function MailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string; enquiry?: string; conversation?: string; folder?: string; draft?: string; compose?: string; mode?: string }>;
+  searchParams: Promise<{ category?: string; q?: string; enquiry?: string; conversation?: string; folder?: string; draft?: string; compose?: string; mode?: string; document?: string }>;
 }) {
   const { staff } = await requireStaff(["ceo"]);
   const params = await searchParams;
@@ -322,6 +322,28 @@ export default async function MailPage({
   const showComposer = params.compose === "1" || Boolean(selectedDraft);
   const requestedComposeMode: ComposeMode = isComposeMode(params.mode) ? params.mode : "compose";
   const composeMode: ComposeMode = selectedDraft?.compose_mode ?? requestedComposeMode;
+  let officeAttachment: MailAttachmentSource | null = null;
+  let officeRecipient: string | null = null;
+  let officeSubject = "";
+  if (params.document && showComposer && !selectedDraft && /^[0-9a-f-]{36}$/i.test(params.document)) {
+    const { data: officeDocument } = await supabase.from("documents").select("id, title, reference, customer_id, current_version_id").eq("id", params.document).maybeSingle();
+    if (officeDocument?.current_version_id) {
+      const { data: version } = await supabase.from("document_versions").select("storage_path").eq("id", officeDocument.current_version_id).maybeSingle();
+      if (version?.storage_path) {
+        officeAttachment = {
+          id: officeDocument.id,
+          kind: "business_document",
+          label: officeDocument.reference ?? officeDocument.title,
+          details: officeDocument.title,
+        };
+        officeSubject = officeDocument.reference ? `${officeDocument.title} (${officeDocument.reference})` : officeDocument.title;
+        if (officeDocument.customer_id) {
+          const { data: customer } = await supabase.from("customers").select("email").eq("id", officeDocument.customer_id).maybeSingle();
+          officeRecipient = customer?.email ?? null;
+        }
+      }
+    }
+  }
   const visibleDrafts = folder === "drafts"
     ? drafts.filter((draft) => !query || [draft.subject, draft.text_body, ...draft.to_emails, ...draft.cc_emails].join(" ").toLocaleLowerCase().includes(query.toLocaleLowerCase()))
     : [];
@@ -903,10 +925,11 @@ export default async function MailPage({
     </main>
     {showComposer && (
       <MailComposer
-        key={`${selectedDraft?.id ?? "new"}:${composeMode}:${composeMode === "compose" ? "" : selectedEntry?.conversation.id ?? ""}`}
+        key={`${selectedDraft?.id ?? "new"}:${composeMode}:${officeAttachment?.id ?? ""}:${composeMode === "compose" ? "" : selectedEntry?.conversation.id ?? ""}`}
         draft={selectedDraft}
         attachments={draftAttachments}
         attachmentSources={attachmentSources}
+        initialRecordSources={officeAttachment ? [officeAttachment] : []}
         enquiryId={selectedDraft
           ? selectedDraft.enquiry_id
           : composeMode === "compose" ? null : composerEnquiry?.enquiry.id ?? null}
@@ -918,11 +941,10 @@ export default async function MailPage({
           : composeMode === "compose" ? null : composerEnquiry?.customer.name ?? selectedEntry?.customer?.name ?? null}
         customerEmail={selectedDraft
           ? selectedDraft.to_emails[0] ?? null
-          : composeMode === "reply" || composeMode === "replyAll"
-            ? replyRecipients.to[0] ?? null
-            : null}
-        defaultSubject={selectedDraft ? selectedDraft.subject : composeMode === "compose" ? "" : subjectForCompose}
-        defaultTo={composeMode === "reply" || composeMode === "replyAll" ? replyRecipients.to : []}
+          : officeRecipient
+            ?? (composeMode === "reply" || composeMode === "replyAll" ? replyRecipients.to[0] ?? null : null)}
+        defaultSubject={selectedDraft ? selectedDraft.subject : officeSubject || (composeMode === "compose" ? "" : subjectForCompose)}
+        defaultTo={officeRecipient ? [officeRecipient] : composeMode === "reply" || composeMode === "replyAll" ? replyRecipients.to : []}
         defaultCc={composeMode === "replyAll" ? replyRecipients.cc : []}
         defaultBcc={composeMode === "replyAll" ? replyRecipients.bcc : []}
         initialHtmlBody={initialQuoteHtml}
